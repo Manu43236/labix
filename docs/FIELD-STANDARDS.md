@@ -99,6 +99,31 @@ Lab staff sign in with **Lab Code + Mobile + PIN** (no email/password anywhere).
 Status flow: `PENDING → COLLECTED → RECEIVED → IN_PROGRESS → RESULTED → VERIFIED`.
 Only **VERIFIED** results appear on the patient report.
 
+## Mobile — Collector (offline-capable)
+
+**Queue card** (read): patient name/mobile/age/gender, test, sample type,
+invoice no + balance, address, scheduled time, status.
+
+**Collect capture:**
+
+| Field | Type | Req | Default | Why |
+|---|---|---|---|---|
+| Barcode | string | ✗ | — | Tube label; manual entry (scanning deferred) |
+| Collected at | datetime | auto | now | Captured on device (offline-safe) |
+| Sample condition | enum | ✗ | Good | Good/Hemolyzed/Insufficient/Clotted/Lipemic |
+| Remarks | string | ✗ | — | Optional notes |
+| GPS lat/lng | float | ✗ | — | Optional; capture deferred (stub) |
+| Photo | — | ✗ | — | Optional; capture/upload deferred (stub) |
+
+> **Offline-first:** captures persist locally and sync when back online. The
+> server `collect` endpoint is **idempotent**, so retries never double-apply.
+> No field is mandatory for the pilot (no forced barcode/GPS).
+
+## Mobile — Technician / Receptionist / Admin-Manager
+Technician: trimmed numeric-first result entry (value/unit/ref/flag/note).
+Receptionist: register + quick bill + payment. Admin/Manager: simple KPI dashboard
+(no charts on mobile). Field sets match the web equivalents above.
+
 ## Notifications
 
 WhatsApp is a **placeholder only** — not implemented. The report link is shown for

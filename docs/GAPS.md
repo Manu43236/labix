@@ -21,10 +21,15 @@ _Last updated: 2026-12-25._
 - 🔶 **Invoice number race** — `count+1` per tenant; fine at lab volume. Swap to a per-tenant counter row if two receptionists bill simultaneously.
 - 🔶 **Test fixtures accumulate** — E2E/role scripts create throwaway tenants (`E2E*`, `ROLE*`). Harmless in dev; prune before any real data load.
 
-## Blocked / needs decision
-- ⛔ **labix-mobile business screens** — awaiting Zuzu's researched fields per role/screen (login shape, offline needs, barcode/GPS, per-screen field trims).
-  - ✅ Scaffold done: Flutter clean architecture (core/domain/data/presentation), teal/navy/Inter theme, Dio API client with token + envelope unwrap, secure token storage, Riverpod auth state, GoRouter auth redirects, Lab Code + Mobile + PIN login, role-filtered bottom-nav shell, per-role landing, placeholder screens. `flutter analyze` clean, 6 tests pass.
-  - Screens render placeholders until fields are confirmed.
+## Mobile — stubbed (documented, deferred for pilot)
+- 🔶 **Barcode scanning** — collect form accepts barcodes by manual entry only; camera scanning (e.g. `mobile_scanner`) deferred. Not mandatory in pilot.
+- 🔶 **GPS capture** — API stores `gpsLat/gpsLng`; mobile capture UI is a stub (needs `geolocator` + permissions). Shown as "coming soon".
+- 🔶 **Photo capture/upload** — stubbed end to end; no server storage (consistent with no-PDF-storage stance). Needs an object store + `image_picker` when prioritised.
+
+## Mobile — in progress
+- ✅ **Scaffold** done (clean architecture, theme, Dio client, secure storage, Riverpod auth, GoRouter redirects, role-filtered nav, per-role landing).
+- ✅ **Collector** done: enriched queue + offline-first collect (local persistence via `shared_preferences`, pending-sync banner + retry, idempotent server replay, conflict-safe upsert-by-item). `flutter analyze` clean; offline-sync tests pass.
+- ⛔ **Technician / Receptionist / Admin-Manager screens** — building next per Zuzu fields (placeholders until then).
 
 ## Notes
 - The platform/Super-Admin sign-in mechanism is intentionally **not** documented in any tenant-facing surface. Keep it out of UI copy and docs; config lives only in gitignored `.env`.

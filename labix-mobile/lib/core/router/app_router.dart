@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:labix_mobile/presentation/auth/auth_controller.dart';
 import 'package:labix_mobile/presentation/auth/login_page.dart';
+import 'package:labix_mobile/presentation/collection/collect_form_page.dart';
+import 'package:labix_mobile/presentation/collection/collection_queue_page.dart';
 import 'package:labix_mobile/presentation/placeholder/placeholder_page.dart';
 import 'package:labix_mobile/presentation/shell/app_shell.dart';
 import 'package:labix_mobile/presentation/shell/nav_config.dart';
@@ -16,10 +18,15 @@ String _titleFor(String route) =>
     navDestinations.firstWhere((d) => d.route == route,
         orElse: () => navDestinations.first).label;
 
-GoRoute _placeholderRoute(String route) => GoRoute(
+/// Real screen for a destination, or a placeholder until it is built.
+Widget _screenFor(String route) => switch (route) {
+      '/collection' => const CollectionQueuePage(),
+      _ => PlaceholderPage(title: _titleFor(route), icon: _iconFor(route)),
+    };
+
+GoRoute _destinationRoute(String route) => GoRoute(
       path: route,
-      builder: (context, state) =>
-          PlaceholderPage(title: _titleFor(route), icon: _iconFor(route)),
+      builder: (context, state) => _screenFor(route),
     );
 
 /// App router. Redirects follow auth state: bootstrapping → splash,
@@ -48,11 +55,16 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const _SplashPage()),
       GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
+      // Full-screen capture form (own app bar; outside the tab shell).
+      GoRoute(
+        path: '/collection/:id',
+        builder: (context, state) => CollectFormPage(itemId: state.pathParameters['id']!),
+      ),
       ShellRoute(
         builder: (context, state, child) =>
             AppShell(location: state.matchedLocation, child: child),
         routes: [
-          for (final d in navDestinations) _placeholderRoute(d.route),
+          for (final d in navDestinations) _destinationRoute(d.route),
         ],
       ),
     ],
