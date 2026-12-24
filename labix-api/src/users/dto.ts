@@ -2,7 +2,14 @@ import { IsBoolean, IsEnum, IsOptional, IsString, Matches, MinLength } from 'cla
 import { Role } from '@prisma/client';
 
 // Tenant-staff roles only (Super Admin is never created here).
-const STAFF_ROLES: Role[] = [Role.ADMIN, Role.RECEPTIONIST, Role.COLLECTOR, Role.TECHNICIAN, Role.PATHOLOGIST];
+const STAFF_ROLES: Role[] = [
+  Role.ADMIN,
+  Role.MANAGER,
+  Role.RECEPTIONIST,
+  Role.COLLECTOR,
+  Role.TECHNICIAN,
+  Role.PATHOLOGIST,
+];
 
 export class CreateUserDto {
   @IsString()

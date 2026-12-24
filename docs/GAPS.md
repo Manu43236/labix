@@ -1,0 +1,29 @@
+# LABIX — Gaps Ledger
+
+Running list of known gaps in the already-built scope (web + API). Status:
+✅ fixed · 🔶 deferred (acceptable for pilot) · ⛔ blocked (needs decision).
+
+_Last updated: 2026-12-25._
+
+## Fixed
+- ✅ **MANAGER role** added (enum + migration `add_manager_role`), RBAC, nav, staff form, role-based landing.
+- ✅ **Super Admin login** moved onto `/login` via reserved code `000000` + mobile + 4-digit PIN; hidden `/super-admin/login` route retired (redirects to `/login`).
+- ✅ **Reserved code** `000000` (and all-zero variants) rejected for tenant creation.
+- ✅ **Role landing**: each role lands on its most useful page (Admin/Manager/Super Admin → dashboard, Receptionist → patients, Collector → collection, Technician → results, Pathologist → verification).
+- ✅ **Patient → Invoice**: clicking a patient opens a New Invoice prefilled for them (previously navigated to an ignored query param).
+- ✅ **Build output path** (NestJS dist) fixed by excluding `prisma/` from the TS build.
+
+## Deferred (fine for the Vizag pilot)
+- 🔶 **List pagination UI** — lists cap at 50 rows with server-side search; no page controls yet. Add when a lab exceeds ~50 active records in a view.
+- 🔶 **Invoice cancel in UI** — API supports `POST /invoices/:id/cancel` (no payments); no button surfaced yet.
+- 🔶 **Patient edit in UI** — API supports `PATCH /patients/:id`; web only registers/looks up. Add an edit form when needed.
+- 🔶 **Web bundle size** (~850 kB) — single chunk; acceptable for an internal LAN app. Code-split with dynamic imports if first-load latency matters.
+- 🔶 **Invoice number race** — `count+1` per tenant; fine at lab volume. Swap to a per-tenant counter row if two receptionists bill simultaneously.
+- 🔶 **Test fixtures accumulate** — E2E/role scripts create throwaway tenants (`E2E*`, `ROLE*`). Harmless in dev; prune before any real data load.
+
+## Blocked / needs decision
+- ⛔ **labix-mobile business screens** — awaiting Zuzu's researched fields per role/screen (login shape, offline needs, barcode/GPS, per-screen field trims). Scaffold (structure/theme/nav/API client) is pre-authorized.
+
+## Notes
+- The `000000` Super Admin mechanism is intentionally **not** documented in any tenant-facing surface. Keep it out of UI copy and tenant docs.
+- Secrets (DB password, Super Admin mobile/PIN) live only in gitignored `labix-api/.env`; `.env.example` carries placeholders.

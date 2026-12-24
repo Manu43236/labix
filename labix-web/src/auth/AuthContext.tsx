@@ -5,8 +5,8 @@ import type { AuthUser, Role } from '../domain/types';
 interface AuthState {
   user: AuthUser | null;
   loading: boolean;
-  loginAdmin: (email: string, password: string) => Promise<void>;
-  loginLab: (tenantCode: string, mobile: string, pin: string) => Promise<void>;
+  loginAdmin: (email: string, password: string) => Promise<AuthUser>;
+  loginLab: (tenantCode: string, mobile: string, pin: string) => Promise<AuthUser>;
   logout: () => void;
 }
 
@@ -37,12 +37,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const r = await unwrap<LoginResult>(api.post('/auth/login/admin', { email, password }));
     setToken(r.token);
     setUser(r.user);
+    return r.user;
   };
 
   const loginLab = async (tenantCode: string, mobile: string, pin: string) => {
     const r = await unwrap<LoginResult>(api.post('/auth/login', { tenantCode, mobile, pin }));
     setToken(r.token);
     setUser(r.user);
+    return r.user;
   };
 
   const logout = () => {

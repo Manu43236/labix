@@ -10,7 +10,7 @@ export class ReportsController {
 
   // Authenticated staff preview (any status; UI respects the `locked` flag).
   @Get('invoice/:invoiceId')
-  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.TECHNICIAN, Role.PATHOLOGIST)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.RECEPTIONIST, Role.TECHNICIAN, Role.PATHOLOGIST)
   forInvoice(@Param('invoiceId') invoiceId: string, @CurrentUser() user: AuthUser) {
     if (!user.tenantId) throw new BadRequestException('No tenant context');
     return this.reports.forInvoice(user.tenantId, invoiceId);

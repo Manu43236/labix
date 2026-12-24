@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { useAuth } from '../../auth/AuthContext';
 import { errMessage } from '../../lib/api';
+import { landingFor } from '../../components/layout/nav';
 
 // Tenant login — Lab Staff only (Lab Code + Mobile + PIN). No Super Admin here.
 export function LoginPage() {
@@ -17,8 +18,8 @@ export function LoginPage() {
     setError('');
     setBusy(true);
     try {
-      await loginLab(v.tenantCode.trim(), v.mobile.trim(), v.pin.trim());
-      navigate('/');
+      const user = await loginLab(v.tenantCode.trim(), v.mobile.trim(), v.pin.trim());
+      navigate(landingFor(user.role));
     } catch (e) {
       setError(errMessage(e));
     } finally {

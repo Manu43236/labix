@@ -12,11 +12,12 @@ datasource db {
 }
 
 enum Role {
-  SUPER_ADMIN // global, email + password
+  SUPER_ADMIN // global, logs in with reserved code 000000 + mobile + PIN
   ADMIN // tenant owner/admin, mobile + PIN
+  MANAGER // tenant oversight: billing, reports, operations (no staff/admin control)
   RECEPTIONIST // patient registration, invoicing
   COLLECTOR // sample collection workflow
-  TECHNICIAN // enters results
+  TECHNICIAN // enters results (Lab Technician)
   PATHOLOGIST // verifies/approves reports
 }
 

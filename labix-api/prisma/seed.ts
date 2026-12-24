@@ -39,14 +39,25 @@ const LIBRARY: Record<string, Array<Partial<{ code: string; name: string; sample
 async function main() {
   const email = process.env.SUPER_ADMIN_EMAIL ?? 'admin@labix.in';
   const password = process.env.SUPER_ADMIN_PASSWORD ?? 'labix@123';
+  // Super Admin signs in via the reserved all-zero lab code + mobile + PIN.
+  const mobile = process.env.SUPER_ADMIN_MOBILE;
+  const pin = process.env.SUPER_ADMIN_PIN;
 
   const passwordHash = await bcrypt.hash(password, 10);
+  const pinHash = pin ? await bcrypt.hash(pin, 10) : undefined;
   await prisma.user.upsert({
     where: { email },
-    update: { passwordHash, active: true },
-    create: { name: 'Super Admin', role: Role.SUPER_ADMIN, email, passwordHash },
+    update: { passwordHash, active: true, ...(mobile ? { mobile } : {}), ...(pinHash ? { pinHash } : {}) },
+    create: {
+      name: 'Super Admin',
+      role: Role.SUPER_ADMIN,
+      email,
+      passwordHash,
+      ...(mobile ? { mobile } : {}),
+      ...(pinHash ? { pinHash } : {}),
+    },
   });
-  console.log(`✔ Super Admin ready: ${email}`);
+  console.log(`✔ Super Admin ready: ${email}${mobile ? ' (platform login configured)' : ''}`);
 
   for (const [categoryName, tests] of Object.entries(LIBRARY)) {
     const category = await prisma.testCategory.upsert({

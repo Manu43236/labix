@@ -4,7 +4,6 @@ import type { Role } from './domain/types';
 import { AppShell } from './components/layout/AppShell';
 import { Loader } from './components/ui/Loader';
 import { LoginPage } from './features/auth/LoginPage';
-import { SuperAdminLoginPage } from './features/auth/SuperAdminLoginPage';
 import { PublicReportPage } from './features/reports/PublicReportPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { TenantsPage } from './features/tenants/TenantsPage';
@@ -39,13 +38,14 @@ export function App() {
     <Routes>
       {/* Public */}
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
-      <Route path="/super-admin/login" element={user ? <Navigate to="/" replace /> : <SuperAdminLoginPage />} />
+      {/* Legacy hidden route retired — Super Admin now signs in on /login with code 000000 */}
+      <Route path="/super-admin/login" element={<Navigate to="/login" replace />} />
       <Route path="/r/:token" element={<PublicReportPage />} />
 
-      {/* Platform (Super Admin) — unauth redirects to the hidden platform login */}
+      {/* Platform (Super Admin) */}
       <Route
         element={
-          <Protected loginPath="/super-admin/login" roles={['SUPER_ADMIN']}>
+          <Protected loginPath="/login" roles={['SUPER_ADMIN']}>
             <AppShell />
           </Protected>
         }

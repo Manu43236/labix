@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Modal } from 'react-bootstrap';
 import { api, errMessage, unwrap, unwrapPaged } from '../../lib/api';
@@ -10,14 +10,21 @@ export function NewInvoiceModal({
   show,
   onClose,
   onCreated,
+  initialPatient,
 }: {
   show: boolean;
   onClose: () => void;
   onCreated: (inv: Invoice) => void;
+  initialPatient?: Patient | null;
 }) {
   const qc = useQueryClient();
   const [error, setError] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useState<Patient | null>(initialPatient ?? null);
+
+  // Preselect the patient when opened from the patient list.
+  useEffect(() => {
+    if (show && initialPatient) setPatient(initialPatient);
+  }, [show, initialPatient]);
   const [patientSearch, setPatientSearch] = useState('');
   const [showRegister, setShowRegister] = useState(false);
   const [selected, setSelected] = useState<EnabledTest[]>([]);

@@ -20,12 +20,7 @@ api.interceptors.response.use(
   (error: AxiosError) => {
     if (error.response?.status === 401 && getToken()) {
       clearToken();
-      const onLogin = location.pathname === '/login' || location.pathname === '/super-admin/login';
-      if (!onLogin) {
-        // Return to the matching login; platform pages head to the hidden route.
-        const platform = location.pathname.startsWith('/tenants') || location.pathname.startsWith('/library');
-        location.href = platform ? '/super-admin/login' : '/login';
-      }
+      if (location.pathname !== '/login') location.href = '/login';
     }
     return Promise.reject(error);
   },

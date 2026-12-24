@@ -64,7 +64,7 @@ export class MasterTestsController {
 
   // ---- Enabled tests: pick-list for invoicing (reception + admin) ----
   @Get('enabled')
-  @Roles(Role.ADMIN, Role.RECEPTIONIST)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.RECEPTIONIST)
   enabled(@CurrentUser() user: AuthUser) {
     return this.svc.enabledForTenant(this.tenantOf(user));
   }

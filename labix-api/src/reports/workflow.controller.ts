@@ -16,7 +16,7 @@ export class WorkflowController {
 
   // ---- Collection (COLLECTOR) ----
   @Get('collection')
-  @Roles(Role.ADMIN, Role.COLLECTOR)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.COLLECTOR)
   collectionQueue(@CurrentUser() user: AuthUser) {
     return this.workflow.collectionQueue(this.tenantOf(user));
   }
@@ -35,7 +35,7 @@ export class WorkflowController {
 
   // ---- Results (TECHNICIAN) ----
   @Get('worklist')
-  @Roles(Role.ADMIN, Role.TECHNICIAN)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.TECHNICIAN)
   worklist(@CurrentUser() user: AuthUser) {
     return this.workflow.resultWorklist(this.tenantOf(user));
   }
@@ -48,7 +48,7 @@ export class WorkflowController {
 
   // ---- Verification (PATHOLOGIST) ----
   @Get('verify-queue')
-  @Roles(Role.ADMIN, Role.PATHOLOGIST)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.PATHOLOGIST)
   verifyQueue(@CurrentUser() user: AuthUser) {
     return this.workflow.verifyQueue(this.tenantOf(user));
   }

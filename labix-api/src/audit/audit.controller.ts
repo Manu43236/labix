@@ -6,7 +6,7 @@ import { Roles } from '../common/roles.decorator';
 import { AuditService } from './audit.service';
 
 @Controller('audit')
-@Roles(Role.SUPER_ADMIN, Role.ADMIN)
+@Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER)
 export class AuditController {
   constructor(private audit: AuditService) {}
 

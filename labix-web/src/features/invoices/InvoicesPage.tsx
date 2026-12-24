@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import type { Patient } from '../../domain/types';
 import { Button, Form } from 'react-bootstrap';
 import { api, unwrapPaged } from '../../lib/api';
 import { date, rupees } from '../../lib/fmt';
@@ -15,9 +16,21 @@ const FILTERS = ['', 'UNPAID', 'PARTIAL', 'PAID'] as const;
 
 export function InvoicesPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>('');
   const [showForm, setShowForm] = useState(false);
+  const [initialPatient, setInitialPatient] = useState<Patient | null>(null);
+
+  // Opened from the patient list → auto-open a prefilled New Invoice.
+  useEffect(() => {
+    const p = (location.state as { newInvoiceFor?: Patient } | null)?.newInvoiceFor;
+    if (p) {
+      setInitialPatient(p);
+      setShowForm(true);
+      navigate('/invoices', { replace: true, state: null });
+    }
+  }, [location.state, navigate]);
 
   const { data, isLoading } = useQuery({
     queryKey: ['invoices', search, status],
@@ -70,7 +83,12 @@ export function InvoicesPage() {
         />
       )}
 
-      <NewInvoiceModal show={showForm} onClose={() => setShowForm(false)} onCreated={(inv) => navigate(`/invoices/${inv.id}`)} />
+      <NewInvoiceModal
+        show={showForm}
+        initialPatient={initialPatient}
+        onClose={() => { setShowForm(false); setInitialPatient(null); }}
+        onCreated={(inv) => navigate(`/invoices/${inv.id}`)}
+      />
     </>
   );
 }

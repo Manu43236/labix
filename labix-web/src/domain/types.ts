@@ -1,6 +1,13 @@
 // Shared domain types mirroring the LABIX API.
 
-export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'RECEPTIONIST' | 'COLLECTOR' | 'TECHNICIAN' | 'PATHOLOGIST';
+export type Role =
+  | 'SUPER_ADMIN'
+  | 'ADMIN'
+  | 'MANAGER'
+  | 'RECEPTIONIST'
+  | 'COLLECTOR'
+  | 'TECHNICIAN'
+  | 'PATHOLOGIST';
 
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 export type SampleType = 'BLOOD' | 'URINE' | 'STOOL' | 'SERUM' | 'PLASMA' | 'SWAB' | 'OTHER';

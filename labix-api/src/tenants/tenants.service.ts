@@ -18,6 +18,9 @@ export class TenantsService {
     if (!dto.admin) throw new BadRequestException('A tenant Admin (mobile + PIN) is required');
     const code = dto.code.toUpperCase();
 
+    // All-zero codes are reserved by the platform and can never belong to a tenant.
+    if (/^0+$/.test(code)) throw new BadRequestException('Invalid lab code');
+
     const existing = await this.prisma.tenant.findUnique({ where: { code } });
     if (existing) throw new ConflictException(`Lab code "${code}" is already taken`);
 

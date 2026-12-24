@@ -11,7 +11,7 @@ export class AdminLoginDto {
 
 export class LabLoginDto {
   @IsString()
-  @Length(2, 20)
+  @Length(1, 20)
   tenantCode!: string;
 
   @IsString()

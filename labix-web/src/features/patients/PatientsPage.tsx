@@ -61,7 +61,7 @@ export function PatientsPage() {
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(p) => p.id}
-          onRowClick={(p) => navigate(`/invoices?patient=${p.id}`)}
+          onRowClick={(p) => navigate('/invoices', { state: { newInvoiceFor: p } })}
           empty={{ icon: 'bi-people', title: 'No patients found', hint: 'Register your first patient to begin.' }}
         />
       )}

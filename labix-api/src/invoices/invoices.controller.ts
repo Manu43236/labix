@@ -7,7 +7,7 @@ import { AddPaymentDto, CreateInvoiceDto } from './dto';
 import { InvoicesService } from './invoices.service';
 
 @Controller('invoices')
-@Roles(Role.ADMIN, Role.RECEPTIONIST)
+@Roles(Role.ADMIN, Role.MANAGER, Role.RECEPTIONIST)
 export class InvoicesController {
   constructor(private invoices: InvoicesService) {}
 

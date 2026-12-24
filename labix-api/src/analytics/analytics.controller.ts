@@ -9,7 +9,7 @@ export class AnalyticsController {
   constructor(private analytics: AnalyticsService) {}
 
   @Get('dashboard')
-  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.TECHNICIAN, Role.PATHOLOGIST)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.RECEPTIONIST, Role.COLLECTOR, Role.TECHNICIAN, Role.PATHOLOGIST)
   dashboard(@CurrentUser() user: AuthUser) {
     if (!user.tenantId) throw new BadRequestException('No tenant context');
     return this.analytics.tenantDashboard(user.tenantId);

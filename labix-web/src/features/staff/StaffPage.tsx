@@ -9,10 +9,11 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 
-const ROLES = ['ADMIN', 'RECEPTIONIST', 'COLLECTOR', 'TECHNICIAN', 'PATHOLOGIST'];
+const ROLES = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'COLLECTOR', 'TECHNICIAN', 'PATHOLOGIST'];
 
 const ROLE_HINT: Record<string, string> = {
   ADMIN: 'Full lab access',
+  MANAGER: 'Oversight: billing, reports, operations',
   RECEPTIONIST: 'Patients & billing',
   COLLECTOR: 'Sample collection',
   TECHNICIAN: 'Result entry',

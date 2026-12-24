@@ -24,7 +24,15 @@ export class AuthService {
   }
 
   async labLogin(dto: LabLoginDto) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { code: dto.tenantCode.toUpperCase() } });
+    const code = dto.tenantCode.toUpperCase();
+
+    // Reserved platform code (exactly 000000) authenticates the Super Admin by
+    // mobile + PIN. Kept deliberately indistinguishable from a failed tenant login.
+    if (code === '000000') {
+      return this.platformLogin(dto);
+    }
+
+    const tenant = await this.prisma.tenant.findUnique({ where: { code } });
     if (!tenant || !tenant.active) throw new UnauthorizedException('Invalid lab code or credentials');
 
     const user = await this.prisma.user.findFirst({
@@ -36,6 +44,17 @@ export class AuthService {
     if (!okPin) throw new UnauthorizedException('Invalid lab code or credentials');
 
     return this.issue(user.id, user.role, tenant.id, user.name, tenant.name, tenant.code);
+  }
+
+  // Super Admin via the reserved all-zero code. Same generic errors as tenant login.
+  private async platformLogin(dto: LabLoginDto) {
+    const admin = await this.prisma.user.findFirst({
+      where: { role: Role.SUPER_ADMIN, mobile: dto.mobile, active: true },
+    });
+    if (!admin || !admin.pinHash) throw new UnauthorizedException('Invalid lab code or credentials');
+    const okPin = await bcrypt.compare(dto.pin, admin.pinHash);
+    if (!okPin) throw new UnauthorizedException('Invalid lab code or credentials');
+    return this.issue(admin.id, admin.role, null, admin.name);
   }
 
   private async issue(

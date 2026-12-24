@@ -7,7 +7,7 @@ import { CreatePatientDto, UpdatePatientDto } from './dto';
 import { PatientsService } from './patients.service';
 
 @Controller('patients')
-@Roles(Role.ADMIN, Role.RECEPTIONIST)
+@Roles(Role.ADMIN, Role.MANAGER, Role.RECEPTIONIST)
 export class PatientsController {
   constructor(private patients: PatientsService) {}
 

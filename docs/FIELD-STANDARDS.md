@@ -16,7 +16,7 @@ modules completed so far. New modules get their fields decided before building.
 | Super Admin email | email | ✓ | — | Platform owner logs in with email+password |
 | Super Admin password | string (≥6) | ✓ | — | Hashed (bcrypt), never stored plain |
 | Staff name | string | ✓ | — | Who performed an action (audit) |
-| Staff role | enum | ✓ | RECEPTIONIST | RBAC; one of ADMIN/RECEPTIONIST/COLLECTOR/TECHNICIAN/PATHOLOGIST |
+| Staff role | enum | ✓ | RECEPTIONIST | RBAC; one of ADMIN/MANAGER/RECEPTIONIST/COLLECTOR/TECHNICIAN/PATHOLOGIST |
 | Staff mobile | 10 digits | ✓ | — | Lab-role login id (FECOS-style), unique per lab |
 | Staff PIN | 4–6 digits | ✓ | — | Simple shared-device login; hashed |
 
