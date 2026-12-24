@@ -1,0 +1,154 @@
+/* A4 lab report — screen preview mirrors print. */
+.lx-report-page {
+  background: #fff;
+  width: 210mm;
+  min-height: 297mm;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 16mm 14mm;
+  color: #1b2b36;
+  font-size: 12px;
+  box-shadow: var(--lx-shadow);
+  border-radius: 6px;
+}
+
+.lx-report-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid var(--lx-teal);
+  padding-bottom: 12px;
+}
+.lx-report-lab {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--lx-navy);
+  margin: 6px 0 2px;
+}
+.lx-report-labmeta {
+  color: #64788a;
+  font-size: 11px;
+}
+.lx-report-meta div {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  font-size: 11px;
+}
+.lx-report-meta span {
+  color: #64788a;
+}
+
+.lx-report-patient {
+  display: flex;
+  gap: 2rem;
+  flex-wrap: wrap;
+  background: var(--lx-surface-2);
+  border: 1px solid var(--lx-border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 14px 0;
+}
+.lx-report-patient div {
+  display: flex;
+  flex-direction: column;
+}
+.lx-report-patient span {
+  color: #64788a;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.lx-report-patient strong {
+  color: var(--lx-navy);
+}
+
+.lx-report-cat {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--lx-teal);
+  margin: 16px 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.lx-report-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.lx-report-table th {
+  text-align: left;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64788a;
+  border-bottom: 1.5px solid var(--lx-border);
+  padding: 6px 8px;
+}
+.lx-report-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #eef2f4;
+  vertical-align: top;
+}
+.lx-report-method {
+  font-size: 10px;
+  color: #94a3b8;
+}
+.lx-report-abnormal {
+  font-weight: 800;
+  color: var(--lx-danger);
+}
+.lx-report-flag {
+  font-size: 10px;
+  font-weight: 700;
+}
+.lx-report-notes {
+  font-size: 11px;
+  color: #475569;
+  margin-top: 6px;
+  padding-left: 8px;
+}
+.lx-report-empty {
+  padding: 2rem;
+  text-align: center;
+  color: #94a3b8;
+}
+
+.lx-report-foot {
+  margin-top: 36px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.lx-report-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 180px;
+}
+.lx-report-signline {
+  width: 160px;
+  border-top: 1px solid #64788a;
+  margin-bottom: 4px;
+}
+.lx-report-sign span {
+  font-size: 10px;
+  color: #64788a;
+}
+.lx-report-genline {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  .lx-report-page {
+    box-shadow: none;
+    border-radius: 0;
+    width: 100%;
+    min-height: auto;
+    padding: 14mm;
+  }
+}

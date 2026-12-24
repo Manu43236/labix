@@ -1,0 +1,140 @@
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Alert, Button, Form, Modal } from 'react-bootstrap';
+import { api, errMessage, unwrap } from '../../lib/api';
+import type { Patient } from '../../domain/types';
+
+interface FormValues {
+  mobile: string;
+  name: string;
+  gender: string;
+  age: string;
+  email?: string;
+  address?: string;
+}
+
+// Single-form registration keyed by mobile. Typing a known mobile auto-fills.
+export function PatientFormModal({
+  show,
+  onClose,
+  onCreated,
+}: {
+  show: boolean;
+  onClose: () => void;
+  onCreated?: (p: Patient) => void;
+}) {
+  const qc = useQueryClient();
+  const [error, setError] = useState('');
+  const [found, setFound] = useState<Patient | null>(null);
+  const { register, handleSubmit, reset, setValue, getValues, formState } = useForm<FormValues>();
+
+  const close = () => {
+    reset();
+    setFound(null);
+    setError('');
+    onClose();
+  };
+
+  // Lookup on mobile blur — pre-fills an existing patient.
+  const lookup = async () => {
+    const mobile = getValues('mobile');
+    if (!/^[0-9]{10}$/.test(mobile)) return;
+    const p = await unwrap<Patient | null>(api.get('/patients/lookup', { params: { mobile } }));
+    if (p) {
+      setFound(p);
+      setValue('name', p.name);
+      setValue('gender', p.gender);
+      setValue('age', String(p.age));
+      setValue('email', p.email ?? '');
+      setValue('address', p.address ?? '');
+    } else {
+      setFound(null);
+    }
+  };
+
+  const mutation = useMutation({
+    mutationFn: (v: FormValues) =>
+      unwrap<Patient>(
+        api.post('/patients', {
+          mobile: v.mobile,
+          name: v.name,
+          gender: v.gender,
+          age: Number(v.age),
+          email: v.email || undefined,
+          address: v.address || undefined,
+        }),
+      ),
+    onSuccess: (p) => {
+      qc.invalidateQueries({ queryKey: ['patients'] });
+      onCreated?.(p);
+      close();
+    },
+    onError: (e) => setError(errMessage(e)),
+  });
+
+  return (
+    <Modal show={show} onHide={close} centered>
+      <Form onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })} noValidate>
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.15rem' }}>
+            Register Patient
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+          {found && (
+            <Alert variant="warning" className="py-2">
+              A patient with this mobile already exists — update their details on the patient page instead.
+            </Alert>
+          )}
+          <div className="row g-3">
+            <div className="col-12">
+              <Form.Label>Mobile Number</Form.Label>
+              <Form.Control
+                inputMode="numeric"
+                placeholder="10-digit mobile"
+                {...register('mobile', { required: 'Mobile is required', pattern: { value: /^[0-9]{10}$/, message: 'Enter 10 digits' } })}
+                onBlur={lookup}
+                isInvalid={!!formState.errors.mobile}
+              />
+              <Form.Control.Feedback type="invalid">{formState.errors.mobile?.message}</Form.Control.Feedback>
+            </div>
+            <div className="col-12">
+              <Form.Label>Full Name</Form.Label>
+              <Form.Control {...register('name', { required: 'Name is required' })} isInvalid={!!formState.errors.name} />
+              <Form.Control.Feedback type="invalid">{formState.errors.name?.message}</Form.Control.Feedback>
+            </div>
+            <div className="col-7">
+              <Form.Label>Gender</Form.Label>
+              <Form.Select {...register('gender', { required: true })}>
+                <option value="">Select…</option>
+                <option value="MALE">Male</option>
+                <option value="FEMALE">Female</option>
+                <option value="OTHER">Other</option>
+              </Form.Select>
+            </div>
+            <div className="col-5">
+              <Form.Label>Age</Form.Label>
+              <Form.Control type="number" {...register('age', { required: 'Age', min: 0, max: 130 })} isInvalid={!!formState.errors.age} />
+            </div>
+            <div className="col-12">
+              <Form.Label>Email <span className="text-muted">(optional)</span></Form.Label>
+              <Form.Control type="email" {...register('email')} />
+            </div>
+            <div className="col-12">
+              <Form.Label>Address <span className="text-muted">(optional)</span></Form.Label>
+              <Form.Control as="textarea" rows={2} {...register('address')} />
+            </div>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="light" className="border" onClick={close}>Cancel</Button>
+          <Button type="submit" disabled={mutation.isPending || !!found}>
+            {mutation.isPending ? 'Saving…' : 'Register'}
+          </Button>
+        </Modal.Footer>
+      </Form>
+    </Modal>
+  );
+}

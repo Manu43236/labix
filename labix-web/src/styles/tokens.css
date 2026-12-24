@@ -1,0 +1,63 @@
+/* LABIX design tokens — teal #0F766E primary, navy brand, cyan/green accents. */
+:root {
+  /* Brand palette (from the LABIX logo) */
+  --lx-teal: #0f766e;
+  --lx-teal-600: #0c5f58;
+  --lx-teal-700: #0a4f49;
+  --lx-teal-050: #e6f3f1;
+  --lx-navy: #13395b;
+  --lx-navy-700: #0f2f4b;
+  --lx-cyan: #38b2c9;
+  --lx-green: #7cb86a;
+
+  /* Semantic surfaces */
+  --lx-bg: #f4f7f8;
+  --lx-surface: #ffffff;
+  --lx-surface-2: #f8fafb;
+  --lx-border: #e3e9ec;
+  --lx-text: #1b2b36;
+  --lx-text-muted: #64788a;
+
+  /* Status */
+  --lx-success: #16a34a;
+  --lx-warning: #d08700;
+  --lx-danger: #dc2626;
+  --lx-info: var(--lx-cyan);
+
+  /* Typography */
+  --lx-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --lx-text-xs: 0.75rem;
+  --lx-text-sm: 0.8125rem;
+  --lx-text-base: 0.9375rem;
+  --lx-text-lg: 1.0625rem;
+  --lx-text-xl: 1.375rem;
+  --lx-text-2xl: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+
+  /* Spacing rhythm */
+  --lx-gap: 1rem;
+  --lx-radius: 12px;
+  --lx-radius-sm: 8px;
+  --lx-radius-lg: 18px;
+
+  /* Elevation */
+  --lx-shadow-sm: 0 1px 2px rgba(19, 57, 91, 0.06), 0 1px 3px rgba(19, 57, 91, 0.04);
+  --lx-shadow: 0 4px 16px rgba(19, 57, 91, 0.08);
+  --lx-shadow-lg: 0 12px 32px rgba(19, 57, 91, 0.14);
+
+  --lx-sidebar-w: 248px;
+  --lx-topbar-h: 60px;
+
+  --duration-fast: 150ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Bootstrap overrides mapped to brand */
+  --bs-primary: var(--lx-teal);
+  --bs-primary-rgb: 15, 118, 110;
+  --bs-body-font-family: var(--lx-font);
+  --bs-body-color: var(--lx-text);
+  --bs-body-bg: var(--lx-bg);
+  --bs-border-color: var(--lx-border);
+  --bs-link-color: var(--lx-teal);
+  --bs-link-hover-color: var(--lx-teal-700);
+  --bs-border-radius: var(--lx-radius-sm);
+}

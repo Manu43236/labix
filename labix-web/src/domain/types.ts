@@ -1,0 +1,218 @@
+// Shared domain types mirroring the LABIX API.
+
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'RECEPTIONIST' | 'COLLECTOR' | 'TECHNICIAN' | 'PATHOLOGIST';
+
+export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
+export type SampleType = 'BLOOD' | 'URINE' | 'STOOL' | 'SERUM' | 'PLASMA' | 'SWAB' | 'OTHER';
+export type InvoiceStatus = 'UNPAID' | 'PARTIAL' | 'PAID' | 'CANCELLED';
+export type PaymentMode = 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER';
+export type WorkflowStatus =
+  | 'PENDING'
+  | 'COLLECTED'
+  | 'RECEIVED'
+  | 'IN_PROGRESS'
+  | 'RESULTED'
+  | 'VERIFIED';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  role: Role;
+  tenantId: string | null;
+  tenantName: string | null;
+  tenantCode: string | null;
+}
+
+export interface Tenant {
+  id: string;
+  name: string;
+  code: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  active: boolean;
+  createdAt: string;
+  _count?: { users?: number; patients?: number; invoices?: number; tenantTests?: number };
+  users?: StaffUser[];
+}
+
+export interface StaffUser {
+  id: string;
+  name: string;
+  role: Role;
+  mobile: string | null;
+  active: boolean;
+  createdAt?: string;
+}
+
+export interface TestCategory {
+  id: string;
+  name: string;
+}
+
+export interface MasterTest {
+  id: string;
+  code: string;
+  name: string;
+  categoryId: string;
+  category?: { name: string };
+  sampleType: SampleType;
+  unit?: string | null;
+  refRangeLow?: number | null;
+  refRangeHigh?: number | null;
+  refRangeText?: string | null;
+  method?: string | null;
+  basePrice: number;
+  active: boolean;
+}
+
+export interface CatalogItem {
+  masterTestId: string;
+  code: string;
+  name: string;
+  category: string;
+  sampleType: SampleType;
+  basePrice: number;
+  enabled: boolean;
+  price: number;
+}
+
+export interface EnabledTest {
+  masterTestId: string;
+  code: string;
+  name: string;
+  category: string;
+  sampleType: SampleType;
+  unit?: string | null;
+  refRangeLow?: number | null;
+  refRangeHigh?: number | null;
+  refRangeText?: string | null;
+  price: number;
+}
+
+export interface Patient {
+  id: string;
+  name: string;
+  mobile: string;
+  gender: Gender;
+  age: number;
+  email?: string | null;
+  address?: string | null;
+  createdAt: string;
+  invoices?: InvoiceSummary[];
+}
+
+export interface InvoiceSummary {
+  id: string;
+  number: string;
+  total: number;
+  paid: number;
+  status: InvoiceStatus;
+  createdAt: string;
+}
+
+export interface InvoiceItem {
+  id: string;
+  masterTestId: string;
+  testName: string;
+  price: number;
+  status: WorkflowStatus;
+  resultValue?: string | null;
+  resultUnit?: string | null;
+  refRange?: string | null;
+  resultFlag?: string | null;
+  resultNote?: string | null;
+}
+
+export interface Payment {
+  id: string;
+  amount: number;
+  mode: PaymentMode;
+  reference?: string | null;
+  createdAt: string;
+  receivedBy?: { name: string };
+}
+
+export interface Invoice {
+  id: string;
+  number: string;
+  patientId: string;
+  patient: { id?: string; name: string; mobile: string; gender?: Gender; age?: number };
+  subtotal: number;
+  discount: number;
+  total: number;
+  paid: number;
+  balance?: number;
+  status: InvoiceStatus;
+  reportToken?: string | null;
+  createdAt: string;
+  items: InvoiceItem[];
+  payments: Payment[];
+  createdBy?: { name: string };
+  _count?: { items: number };
+}
+
+export interface ReportData {
+  invoice: {
+    id: string;
+    number: string;
+    date: string;
+    status: InvoiceStatus;
+    total: number;
+    paid: number;
+    balance: number;
+  };
+  lab: Pick<Tenant, 'name' | 'code' | 'phone' | 'email' | 'address' | 'city'>;
+  patient: { name: string; mobile: string; gender: Gender; age: number };
+  items: Array<{
+    id: string;
+    testName: string;
+    category: string;
+    method?: string | null;
+    status: WorkflowStatus;
+    resultValue?: string | null;
+    resultUnit?: string | null;
+    refRange?: string | null;
+    resultFlag?: string | null;
+    resultNote?: string | null;
+    enteredBy?: string | null;
+    verifiedBy?: string | null;
+    verifiedAt?: string | null;
+  }>;
+  locked: boolean;
+}
+
+export interface Dashboard {
+  kpis: {
+    patients: number;
+    invoices: number;
+    billed: number;
+    collected: number;
+    outstanding: number;
+    todayCollected: number;
+    todayInvoices: number;
+  };
+  invoiceStatus: Record<InvoiceStatus, number>;
+  pipeline: Record<WorkflowStatus, number>;
+  revenueTrend: Array<{ date: string; amount: number }>;
+}
+
+export interface PlatformOverview {
+  kpis: {
+    tenants: number;
+    activeTenants: number;
+    patients: number;
+    invoices: number;
+    billed: number;
+    collected: number;
+  };
+  tenants: Array<Tenant & { _count: { patients: number; invoices: number } }>;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
