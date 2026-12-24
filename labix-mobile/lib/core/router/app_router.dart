@@ -5,6 +5,7 @@ import 'package:labix_mobile/presentation/auth/auth_controller.dart';
 import 'package:labix_mobile/presentation/auth/login_page.dart';
 import 'package:labix_mobile/presentation/collection/collect_form_page.dart';
 import 'package:labix_mobile/presentation/collection/collection_queue_page.dart';
+import 'package:labix_mobile/presentation/dashboard/dashboard_page.dart';
 import 'package:labix_mobile/presentation/placeholder/placeholder_page.dart';
 import 'package:labix_mobile/presentation/reception/invoices_page.dart';
 import 'package:labix_mobile/presentation/reception/quick_visit_page.dart';
@@ -28,6 +29,7 @@ Widget _screenFor(String route) => switch (route) {
       '/results' => const ResultsPage(),
       '/patients' => const ReceptionHomePage(),
       '/invoices' => const InvoicesPage(),
+      '/dashboard' => const DashboardPage(),
       _ => PlaceholderPage(title: _titleFor(route), icon: _iconFor(route)),
     };
 
