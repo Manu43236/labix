@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, Post, Put } from '@n
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
 import { Roles } from '../common/roles.decorator';
-import { EnterResultDto } from './dto';
+import { CollectDto, EnterResultDto } from './dto';
 import { WorkflowService } from './workflow.service';
 
 @Controller('workflow')
@@ -23,8 +23,8 @@ export class WorkflowController {
 
   @Post('items/:itemId/collect')
   @Roles(Role.ADMIN, Role.COLLECTOR)
-  collect(@Param('itemId') itemId: string, @CurrentUser() user: AuthUser) {
-    return this.workflow.collect(this.tenantOf(user), itemId, user.sub);
+  collect(@Param('itemId') itemId: string, @Body() dto: CollectDto, @CurrentUser() user: AuthUser) {
+    return this.workflow.collect(this.tenantOf(user), itemId, dto, user.sub);
   }
 
   @Post('items/:itemId/receive')

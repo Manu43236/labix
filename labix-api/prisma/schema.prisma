@@ -182,6 +182,7 @@ model Invoice {
   tenantId    String
   tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   number      String // human-friendly, unique per tenant
+  scheduledAt DateTime? // optional planned collection time (home/scheduled visits)
   patientId   String
   patient     Patient       @relation(fields: [patientId], references: [id])
   createdById String
@@ -212,6 +213,14 @@ model InvoiceItem {
   testName     String // snapshot at order time
   price        Int // paise, snapshot
   status       WorkflowStatus @default(PENDING)
+
+  // Collection capture (filled by the Collector, possibly offline then synced)
+  barcode            String?
+  collectedAt        DateTime?
+  sampleCondition    String?
+  collectionRemarks  String?   @db.Text
+  gpsLat             Float?
+  gpsLng             Float?
 
   // Result (instant report, stored in DB, no PDF)
   resultValue    String?

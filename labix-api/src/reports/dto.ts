@@ -1,4 +1,15 @@
-import { IsOptional, IsString, MinLength } from 'class-validator';
+import { IsISO8601, IsNumber, IsOptional, IsString, MinLength } from 'class-validator';
+
+// Collector capture metadata (all optional — barcode/GPS/photo not mandatory in pilot).
+// Sent online or replayed from the offline queue; the collect endpoint is idempotent.
+export class CollectDto {
+  @IsOptional() @IsString() barcode?: string;
+  @IsOptional() @IsISO8601() collectedAt?: string; // client capture time (offline-safe)
+  @IsOptional() @IsString() sampleCondition?: string;
+  @IsOptional() @IsString() remarks?: string;
+  @IsOptional() @IsNumber() gpsLat?: number;
+  @IsOptional() @IsNumber() gpsLng?: number;
+}
 
 // Technician enters a result for one invoice item.
 export class EnterResultDto {

@@ -70,8 +70,17 @@ TOKEN=$(echo "$PAIDINV" | jq_val '["data"]["reportToken"]')
 [ "$ST" = "PAID" ] && [ -n "$TOKEN" ] && [ "$TOKEN" != "None" ] && pass "Status PAID, report token minted" || fail "full pay" "status=$ST"
 
 echo "▶ Collection workflow (collect → receive → result → verify)"
-ITEM=$(curl -s "$B/workflow/collection" -H "$AUTH" | jq_val '["data"][0]["id"]')
-curl -s -o /dev/null -X POST "$B/workflow/items/$ITEM/collect" -H "$AUTH"
+Q0=$(curl -s "$B/workflow/collection" -H "$AUTH")
+ITEM=$(echo "$Q0" | jq_val '["data"][0]["id"]')
+# enriched queue carries patient + invoice context for the mobile collect screen
+echo "$Q0" | python3 -c 'import sys,json;d=json.load(sys.stdin)["data"][0];assert d["patientName"] and d["invoiceNumber"] and "balance" in d and d["sampleType"]' \
+  && pass "Queue carries patient/invoice/sample fields" || fail "queue fields" "$Q0"
+# collect with capture metadata
+curl -s -o /dev/null -X POST "$B/workflow/items/$ITEM/collect" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"barcode":"TUBE-001","sampleCondition":"Good","remarks":"home visit"}'
+# idempotent replay (offline queue retry) must NOT error
+IDEM=$(curl -s -X POST "$B/workflow/items/$ITEM/collect" -H "$AUTH" -H 'Content-Type: application/json' -d '{"barcode":"TUBE-001"}' | jq_val '["data"]["idempotent"]')
+[ "$IDEM" = "True" ] && pass "Duplicate collect is idempotent (offline-safe)" || fail "idempotency" "$IDEM"
 curl -s -o /dev/null -X POST "$B/workflow/items/$ITEM/receive" -H "$AUTH"
 curl -s -o /dev/null -X PUT "$B/workflow/items/$ITEM/result" -H "$AUTH" -H 'Content-Type: application/json' -d '{"resultValue":"13.5","resultUnit":"g/dL","refRange":"12-16","resultFlag":"N"}'
 curl -s -o /dev/null -X POST "$B/workflow/items/$ITEM/verify" -H "$AUTH"

@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { WorkflowStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { EnterResultDto } from './dto';
+import { CollectDto, EnterResultDto } from './dto';
 
 // Collection → results → verification. Each lab item moves through:
 // PENDING → COLLECTED → RECEIVED → IN_PROGRESS → RESULTED → VERIFIED
@@ -22,16 +22,42 @@ export class WorkflowService {
     return item;
   }
 
-  // Items awaiting collection/receiving (COLLECTOR worklist).
-  collectionQueue(tenantId: string) {
-    return this.prisma.invoiceItem.findMany({
+  // Items awaiting collection/receiving (COLLECTOR worklist). Returns a flat,
+  // mobile-friendly shape with everything the collect screen needs.
+  async collectionQueue(tenantId: string) {
+    const rows = await this.prisma.invoiceItem.findMany({
       where: { invoice: { tenantId }, status: { in: [WorkflowStatus.PENDING, WorkflowStatus.COLLECTED] } },
       include: {
-        invoice: { select: { number: true, patient: { select: { name: true, mobile: true } } } },
+        invoice: {
+          select: {
+            number: true,
+            total: true,
+            paid: true,
+            scheduledAt: true,
+            createdAt: true,
+            patient: { select: { name: true, mobile: true, age: true, gender: true, address: true } },
+          },
+        },
         masterTest: { select: { sampleType: true } },
       },
-      orderBy: { invoice: { createdAt: 'asc' } },
+      orderBy: [{ invoice: { scheduledAt: 'asc' } }, { invoice: { createdAt: 'asc' } }],
     });
+    return rows.map((it) => ({
+      id: it.id,
+      testName: it.testName,
+      sampleType: it.masterTest.sampleType,
+      status: it.status,
+      barcode: it.barcode,
+      collectedAt: it.collectedAt,
+      invoiceNumber: it.invoice.number,
+      balance: it.invoice.total - it.invoice.paid,
+      scheduledAt: it.invoice.scheduledAt ?? it.invoice.createdAt,
+      patientName: it.invoice.patient.name,
+      patientMobile: it.invoice.patient.mobile,
+      patientAge: it.invoice.patient.age,
+      patientGender: it.invoice.patient.gender,
+      patientAddress: it.invoice.patient.address,
+    }));
   }
 
   // Items ready for result entry (TECHNICIAN worklist).
@@ -74,8 +100,38 @@ export class WorkflowService {
     return updated;
   }
 
-  collect(tenantId: string, itemId: string, actorId: string) {
-    return this.transition(tenantId, itemId, WorkflowStatus.COLLECTED, actorId, [WorkflowStatus.PENDING]);
+  // Collect a sample with capture metadata. Idempotent: replaying an already-
+  // collected item (e.g. from the offline queue) returns success without error,
+  // and does not clobber the first capture. Conflict-safe for retries.
+  async collect(tenantId: string, itemId: string, dto: CollectDto, actorId: string) {
+    const item = await this.getItem(tenantId, itemId);
+
+    if (item.status !== WorkflowStatus.PENDING) {
+      // Already collected/received/etc — treat as a resolved duplicate sync.
+      return { ...item, idempotent: true };
+    }
+
+    const updated = await this.prisma.invoiceItem.update({
+      where: { id: itemId },
+      data: {
+        status: WorkflowStatus.COLLECTED,
+        barcode: dto.barcode,
+        sampleCondition: dto.sampleCondition,
+        collectionRemarks: dto.remarks,
+        gpsLat: dto.gpsLat,
+        gpsLng: dto.gpsLng,
+        collectedAt: dto.collectedAt ? new Date(dto.collectedAt) : new Date(),
+      },
+    });
+    await this.audit.log({
+      userId: actorId,
+      tenantId,
+      action: 'WORKFLOW_COLLECTED',
+      entity: 'InvoiceItem',
+      entityId: itemId,
+      meta: { barcode: dto.barcode ?? null },
+    });
+    return { ...updated, idempotent: false };
   }
 
   receive(tenantId: string, itemId: string, actorId: string) {
