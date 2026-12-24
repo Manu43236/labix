@@ -1,0 +1,54 @@
+# ---- Secrets / env (never commit) ----
+.env
+**/.env
+*.env.local
+**/*.env.local
+
+# ---- Local dev database (project-local MySQL instance) ----
+.local-mysql/
+
+# ---- Node / NestJS / React ----
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+**/build/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# ---- Flutter / Dart build artefacts ----
+.dart_tool/
+**/.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+**/build/
+*.iml
+.idea/
+labix-mobile/android/.gradle/
+labix-mobile/android/app/debug/
+labix-mobile/android/app/profile/
+labix-mobile/android/app/release/
+labix-mobile/ios/Pods/
+labix-mobile/ios/.symlinks/
+labix-mobile/ios/Flutter/Flutter.framework/
+labix-mobile/ios/Flutter/Flutter.podspec
+
+# ---- Logs ----
+*.log
+**/*.log
+npm-debug.log*
+
+# ---- OS / editor ----
+.DS_Store
+**/.DS_Store
+*.swp
+
+# ---- Keep examples ----
+!.env.example
+!**/.env.example

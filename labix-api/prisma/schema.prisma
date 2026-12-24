@@ -1,0 +1,259 @@
+// LABIX data model — multi-tenant lab management.
+// Super Admin is global (tenantId null, email+password). All lab roles are
+// tenant-scoped and log in with mobile + PIN (FECOS-style).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN // global, email + password
+  ADMIN // tenant owner/admin, mobile + PIN
+  RECEPTIONIST // patient registration, invoicing
+  COLLECTOR // sample collection workflow
+  TECHNICIAN // enters results
+  PATHOLOGIST // verifies/approves reports
+}
+
+enum SampleType {
+  BLOOD
+  URINE
+  STOOL
+  SERUM
+  PLASMA
+  SWAB
+  OTHER
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+}
+
+// Per-test workflow state inside an invoice.
+enum WorkflowStatus {
+  PENDING // ordered, awaiting sample
+  COLLECTED // sample collected
+  RECEIVED // received at lab
+  IN_PROGRESS // result entry started
+  RESULTED // result entered, awaiting verification
+  VERIFIED // pathologist approved
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model Tenant {
+  id         String   @id @default(uuid())
+  name       String
+  code       String   @unique // short slug, e.g. VIZAG01
+  phone      String?
+  email      String?
+  address    String?  @db.Text
+  city       String?
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  users        User[]
+  patients     Patient[]
+  tenantTests  TenantTest[]
+  invoices     Invoice[]
+  auditLogs    AuditLog[]
+
+  @@index([active])
+}
+
+model User {
+  id           String    @id @default(uuid())
+  tenantId     String? // null only for SUPER_ADMIN
+  tenant       Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name         String
+  role         Role
+  // Super Admin auth
+  email        String?   @unique
+  passwordHash String?
+  // Lab-role auth (mobile + PIN), unique per tenant
+  mobile       String?
+  pinHash      String?
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  invoicesCreated Invoice[]       @relation("InvoiceCreatedBy")
+  resultsEntered  InvoiceItem[]   @relation("ResultEnteredBy")
+  resultsVerified InvoiceItem[]   @relation("ResultVerifiedBy")
+  payments        Payment[]
+  auditLogs       AuditLog[]
+
+  @@unique([tenantId, mobile])
+  @@index([tenantId, role])
+}
+
+// ---- Shared master test library (global) ----
+
+model TestCategory {
+  id    String       @id @default(uuid())
+  name  String       @unique
+  tests MasterTest[]
+}
+
+model MasterTest {
+  id            String       @id @default(uuid())
+  code          String       @unique // e.g. CBC, LFT, TSH
+  name          String
+  categoryId    String
+  category      TestCategory @relation(fields: [categoryId], references: [id])
+  sampleType    SampleType   @default(BLOOD)
+  unit          String? // e.g. g/dL
+  refRangeLow   Float?
+  refRangeHigh  Float?
+  refRangeText  String? // free-text range when numeric does not fit
+  method        String?
+  basePrice     Int          @default(0) // paise
+  active        Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+
+  tenantTests TenantTest[]
+  invoiceItems InvoiceItem[]
+
+  @@index([categoryId])
+}
+
+// Tenant enables/disables a master test and sets its own price.
+model TenantTest {
+  id           String     @id @default(uuid())
+  tenantId     String
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  masterTestId String
+  masterTest   MasterTest @relation(fields: [masterTestId], references: [id], onDelete: Cascade)
+  enabled      Boolean    @default(true)
+  price        Int // paise, tenant-specific
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([tenantId, masterTestId])
+  @@index([tenantId, enabled])
+}
+
+// ---- Patients ----
+
+model Patient {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  mobile    String // primary key for lookup/registration
+  gender    Gender
+  age       Int // years (simple; DOB optional later)
+  email     String?
+  address   String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  invoices Invoice[]
+
+  @@unique([tenantId, mobile])
+  @@index([tenantId, name])
+}
+
+// ---- Invoicing + Reports ----
+
+model Invoice {
+  id          String        @id @default(uuid())
+  tenantId    String
+  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  number      String // human-friendly, unique per tenant
+  patientId   String
+  patient     Patient       @relation(fields: [patientId], references: [id])
+  createdById String
+  createdBy   User          @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
+  subtotal    Int           @default(0) // paise
+  discount    Int           @default(0)
+  total       Int           @default(0)
+  paid        Int           @default(0)
+  status      InvoiceStatus @default(UNPAID)
+  reportToken String?       @unique // shareable report link token, usable only when PAID
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  items    InvoiceItem[]
+  payments Payment[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+}
+
+model InvoiceItem {
+  id           String         @id @default(uuid())
+  invoiceId    String
+  invoice      Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  masterTestId String
+  masterTest   MasterTest     @relation(fields: [masterTestId], references: [id])
+  testName     String // snapshot at order time
+  price        Int // paise, snapshot
+  status       WorkflowStatus @default(PENDING)
+
+  // Result (instant report, stored in DB, no PDF)
+  resultValue    String?
+  resultUnit     String?
+  refRange       String?
+  resultFlag     String? // H / L / N
+  resultNote     String?  @db.Text
+  enteredById    String?
+  enteredBy      User?    @relation("ResultEnteredBy", fields: [enteredById], references: [id])
+  enteredAt      DateTime?
+  verifiedById   String?
+  verifiedBy     User?    @relation("ResultVerifiedBy", fields: [verifiedById], references: [id])
+  verifiedAt     DateTime?
+
+  @@index([invoiceId])
+  @@index([status])
+}
+
+model Payment {
+  id          String      @id @default(uuid())
+  invoiceId   String
+  invoice     Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount      Int // paise
+  mode        PaymentMode @default(CASH)
+  reference   String?
+  receivedById String
+  receivedBy  User        @relation(fields: [receivedById], references: [id])
+  createdAt   DateTime    @default(now())
+
+  @@index([invoiceId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String // e.g. INVOICE_CREATE, PAYMENT_ADD, RESULT_VERIFY
+  entity    String // e.g. Invoice
+  entityId  String?
+  meta      String?  @db.Text // JSON string
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}

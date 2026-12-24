@@ -1,0 +1,56 @@
+import { BadRequestException, Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Role } from '@prisma/client';
+import { AuthUser, CurrentUser } from '../common/current-user';
+import { paginated } from '../common/api-response';
+import { Roles } from '../common/roles.decorator';
+import { AddPaymentDto, CreateInvoiceDto } from './dto';
+import { InvoicesService } from './invoices.service';
+
+@Controller('invoices')
+@Roles(Role.ADMIN, Role.RECEPTIONIST)
+export class InvoicesController {
+  constructor(private invoices: InvoicesService) {}
+
+  private tenantOf(user: AuthUser): string {
+    if (!user.tenantId) throw new BadRequestException('No tenant context');
+    return user.tenantId;
+  }
+
+  @Post()
+  create(@Body() dto: CreateInvoiceDto, @CurrentUser() user: AuthUser) {
+    return this.invoices.create(this.tenantOf(user), dto, user.sub);
+  }
+
+  @Get()
+  async findAll(
+    @CurrentUser() user: AuthUser,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '20',
+  ) {
+    const { items, total } = await this.invoices.findAll(
+      this.tenantOf(user),
+      status,
+      search,
+      Number(page),
+      Number(limit),
+    );
+    return paginated(items, total, Number(page), Number(limit));
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.invoices.findOne(this.tenantOf(user), id);
+  }
+
+  @Post(':id/payments')
+  addPayment(@Param('id') id: string, @Body() dto: AddPaymentDto, @CurrentUser() user: AuthUser) {
+    return this.invoices.addPayment(this.tenantOf(user), id, dto, user.sub);
+  }
+
+  @Post(':id/cancel')
+  cancel(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.invoices.cancel(this.tenantOf(user), id, user.sub);
+  }
+}
