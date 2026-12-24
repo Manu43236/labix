@@ -6,6 +6,7 @@ import 'package:labix_mobile/presentation/auth/login_page.dart';
 import 'package:labix_mobile/presentation/collection/collect_form_page.dart';
 import 'package:labix_mobile/presentation/collection/collection_queue_page.dart';
 import 'package:labix_mobile/presentation/placeholder/placeholder_page.dart';
+import 'package:labix_mobile/presentation/technician/results_page.dart';
 import 'package:labix_mobile/presentation/shell/app_shell.dart';
 import 'package:labix_mobile/presentation/shell/nav_config.dart';
 
@@ -21,6 +22,7 @@ String _titleFor(String route) =>
 /// Real screen for a destination, or a placeholder until it is built.
 Widget _screenFor(String route) => switch (route) {
       '/collection' => const CollectionQueuePage(),
+      '/results' => const ResultsPage(),
       _ => PlaceholderPage(title: _titleFor(route), icon: _iconFor(route)),
     };
 
