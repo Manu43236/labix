@@ -111,8 +111,9 @@ export function AppShell() {
               <Dropdown.Divider />
               <Dropdown.Item
                 onClick={() => {
+                  const dest = user.role === 'SUPER_ADMIN' ? '/super-admin/login' : '/login';
                   logout();
-                  navigate('/login');
+                  navigate(dest);
                 }}
               >
                 <i className="bi bi-box-arrow-right me-2" />

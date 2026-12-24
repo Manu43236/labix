@@ -5,36 +5,19 @@ import { Alert, Button, Form } from 'react-bootstrap';
 import { useAuth } from '../../auth/AuthContext';
 import { errMessage } from '../../lib/api';
 
-type Mode = 'lab' | 'admin';
-
+// Tenant login — Lab Staff only (Lab Code + Mobile + PIN). No Super Admin here.
 export function LoginPage() {
-  const { loginAdmin, loginLab } = useAuth();
+  const { loginLab } = useAuth();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<Mode>('lab');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { register, handleSubmit, formState } = useForm<{ tenantCode: string; mobile: string; pin: string }>();
 
-  const lab = useForm<{ tenantCode: string; mobile: string; pin: string }>();
-  const admin = useForm<{ email: string; password: string }>();
-
-  const onLab = lab.handleSubmit(async (v) => {
+  const onSubmit = handleSubmit(async (v) => {
     setError('');
     setBusy(true);
     try {
       await loginLab(v.tenantCode.trim(), v.mobile.trim(), v.pin.trim());
-      navigate('/');
-    } catch (e) {
-      setError(errMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  });
-
-  const onAdmin = admin.handleSubmit(async (v) => {
-    setError('');
-    setBusy(true);
-    try {
-      await loginAdmin(v.email.trim(), v.password);
       navigate('/');
     } catch (e) {
       setError(errMessage(e));
@@ -73,94 +56,47 @@ export function LoginPage() {
           <img src="/labix_logo.png" alt="LABIX" className="lx-show-mobile mb-4" style={{ height: 40 }} />
           <h1 style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.6rem' }}>Welcome back</h1>
           <p className="text-muted mb-4" style={{ fontSize: 'var(--lx-text-sm)' }}>
-            Sign in to continue to your lab console.
+            Sign in to your lab console.
           </p>
-
-          <div className="lx-segment mb-4">
-            <button className={mode === 'lab' ? 'active' : ''} onClick={() => { setMode('lab'); setError(''); }}>
-              Lab Staff
-            </button>
-            <button className={mode === 'admin' ? 'active' : ''} onClick={() => { setMode('admin'); setError(''); }}>
-              Super Admin
-            </button>
-          </div>
 
           {error && <Alert variant="danger" className="py-2">{error}</Alert>}
 
-          {mode === 'lab' ? (
-            <Form onSubmit={onLab} noValidate>
-              <Form.Group className="mb-3">
-                <Form.Label>Lab Code</Form.Label>
-                <Form.Control
-                  placeholder="e.g. VIZAG01"
-                  autoCapitalize="characters"
-                  {...lab.register('tenantCode', { required: 'Lab code is required' })}
-                  isInvalid={!!lab.formState.errors.tenantCode}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {lab.formState.errors.tenantCode?.message}
-                </Form.Control.Feedback>
-              </Form.Group>
-              <Form.Group className="mb-3">
-                <Form.Label>Mobile Number</Form.Label>
-                <Form.Control
-                  inputMode="numeric"
-                  placeholder="10-digit mobile"
-                  {...lab.register('mobile', { required: 'Mobile is required', pattern: { value: /^[0-9]{10}$/, message: 'Enter a valid 10-digit mobile' } })}
-                  isInvalid={!!lab.formState.errors.mobile}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {lab.formState.errors.mobile?.message}
-                </Form.Control.Feedback>
-              </Form.Group>
-              <Form.Group className="mb-4">
-                <Form.Label>PIN</Form.Label>
-                <Form.Control
-                  type="password"
-                  inputMode="numeric"
-                  placeholder="••••"
-                  {...lab.register('pin', { required: 'PIN is required' })}
-                  isInvalid={!!lab.formState.errors.pin}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {lab.formState.errors.pin?.message}
-                </Form.Control.Feedback>
-              </Form.Group>
-              <Button type="submit" className="w-100" disabled={busy}>
-                {busy ? 'Signing in…' : 'Sign in'}
-              </Button>
-            </Form>
-          ) : (
-            <Form onSubmit={onAdmin} noValidate>
-              <Form.Group className="mb-3">
-                <Form.Label>Email</Form.Label>
-                <Form.Control
-                  type="email"
-                  placeholder="admin@labix.in"
-                  {...admin.register('email', { required: 'Email is required' })}
-                  isInvalid={!!admin.formState.errors.email}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {admin.formState.errors.email?.message}
-                </Form.Control.Feedback>
-              </Form.Group>
-              <Form.Group className="mb-4">
-                <Form.Label>Password</Form.Label>
-                <Form.Control
-                  type="password"
-                  placeholder="••••••••"
-                  {...admin.register('password', { required: 'Password is required' })}
-                  isInvalid={!!admin.formState.errors.password}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {admin.formState.errors.password?.message}
-                </Form.Control.Feedback>
-              </Form.Group>
-              <Button type="submit" className="w-100" disabled={busy}>
-                {busy ? 'Signing in…' : 'Sign in'}
-              </Button>
-            </Form>
-          )}
+          <Form onSubmit={onSubmit} noValidate>
+            <Form.Group className="mb-3">
+              <Form.Label>Lab Code</Form.Label>
+              <Form.Control
+                placeholder="e.g. VIZAG01"
+                autoCapitalize="characters"
+                {...register('tenantCode', { required: 'Lab code is required' })}
+                isInvalid={!!formState.errors.tenantCode}
+              />
+              <Form.Control.Feedback type="invalid">{formState.errors.tenantCode?.message}</Form.Control.Feedback>
+            </Form.Group>
+            <Form.Group className="mb-3">
+              <Form.Label>Mobile Number</Form.Label>
+              <Form.Control
+                inputMode="numeric"
+                placeholder="10-digit mobile"
+                {...register('mobile', { required: 'Mobile is required', pattern: { value: /^[0-9]{10}$/, message: 'Enter a valid 10-digit mobile' } })}
+                isInvalid={!!formState.errors.mobile}
+              />
+              <Form.Control.Feedback type="invalid">{formState.errors.mobile?.message}</Form.Control.Feedback>
+            </Form.Group>
+            <Form.Group className="mb-4">
+              <Form.Label>PIN</Form.Label>
+              <Form.Control
+                type="password"
+                inputMode="numeric"
+                placeholder="••••"
+                {...register('pin', { required: 'PIN is required' })}
+                isInvalid={!!formState.errors.pin}
+              />
+              <Form.Control.Feedback type="invalid">{formState.errors.pin?.message}</Form.Control.Feedback>
+            </Form.Group>
+            <Button type="submit" className="w-100" disabled={busy}>
+              {busy ? 'Signing in…' : 'Sign in'}
+            </Button>
+          </Form>
         </div>
       </div>
     </div>
