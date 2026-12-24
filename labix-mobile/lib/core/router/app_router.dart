@@ -6,6 +6,9 @@ import 'package:labix_mobile/presentation/auth/login_page.dart';
 import 'package:labix_mobile/presentation/collection/collect_form_page.dart';
 import 'package:labix_mobile/presentation/collection/collection_queue_page.dart';
 import 'package:labix_mobile/presentation/placeholder/placeholder_page.dart';
+import 'package:labix_mobile/presentation/reception/invoices_page.dart';
+import 'package:labix_mobile/presentation/reception/quick_visit_page.dart';
+import 'package:labix_mobile/presentation/reception/reception_home_page.dart';
 import 'package:labix_mobile/presentation/technician/results_page.dart';
 import 'package:labix_mobile/presentation/shell/app_shell.dart';
 import 'package:labix_mobile/presentation/shell/nav_config.dart';
@@ -23,6 +26,8 @@ String _titleFor(String route) =>
 Widget _screenFor(String route) => switch (route) {
       '/collection' => const CollectionQueuePage(),
       '/results' => const ResultsPage(),
+      '/patients' => const ReceptionHomePage(),
+      '/invoices' => const InvoicesPage(),
       _ => PlaceholderPage(title: _titleFor(route), icon: _iconFor(route)),
     };
 
@@ -57,11 +62,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const _SplashPage()),
       GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
-      // Full-screen capture form (own app bar; outside the tab shell).
+      // Full-screen flows (own app bar; outside the tab shell).
       GoRoute(
         path: '/collection/:id',
         builder: (context, state) => CollectFormPage(itemId: state.pathParameters['id']!),
       ),
+      GoRoute(path: '/new-visit', builder: (_, __) => const QuickVisitPage()),
       ShellRoute(
         builder: (context, state, child) =>
             AppShell(location: state.matchedLocation, child: child),
