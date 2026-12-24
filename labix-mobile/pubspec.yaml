@@ -1,0 +1,34 @@
+name: labix_mobile
+description: "LABIX mobile — lab management for field and bench staff."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # State management (presentation layer)
+  flutter_riverpod: ^2.5.1
+  # Networking
+  dio: ^5.7.0
+  # Routing
+  go_router: ^14.2.7
+  # Secure token storage (Keychain / EncryptedSharedPreferences)
+  flutter_secure_storage: ^9.2.2
+  # Typography — Inter to match web
+  google_fonts: ^6.2.1
+  # Value equality for domain models
+  equatable: ^2.0.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/

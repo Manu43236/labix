@@ -22,7 +22,9 @@ _Last updated: 2026-12-25._
 - 🔶 **Test fixtures accumulate** — E2E/role scripts create throwaway tenants (`E2E*`, `ROLE*`). Harmless in dev; prune before any real data load.
 
 ## Blocked / needs decision
-- ⛔ **labix-mobile business screens** — awaiting Zuzu's researched fields per role/screen (login shape, offline needs, barcode/GPS, per-screen field trims). Scaffold (structure/theme/nav/API client) is pre-authorized.
+- ⛔ **labix-mobile business screens** — awaiting Zuzu's researched fields per role/screen (login shape, offline needs, barcode/GPS, per-screen field trims).
+  - ✅ Scaffold done: Flutter clean architecture (core/domain/data/presentation), teal/navy/Inter theme, Dio API client with token + envelope unwrap, secure token storage, Riverpod auth state, GoRouter auth redirects, Lab Code + Mobile + PIN login, role-filtered bottom-nav shell, per-role landing, placeholder screens. `flutter analyze` clean, 6 tests pass.
+  - Screens render placeholders until fields are confirmed.
 
 ## Notes
 - The platform/Super-Admin sign-in mechanism is intentionally **not** documented in any tenant-facing surface. Keep it out of UI copy and docs; config lives only in gitignored `.env`.
