@@ -82,5 +82,15 @@ echo "▶ Public report via token (paid → accessible)"
 PUB=$(curl -s -o /dev/null -w '%{http_code}' "$B/reports/public/$TOKEN")
 [ "$PUB" = "200" ] && pass "Public report accessible (200)" || fail "public report" "got $PUB"
 
+echo "▶ Patient update (edit)"
+UPD=$(curl -s -X PATCH "$B/patients/$PID" -H "$AUTH" -H 'Content-Type: application/json' -d '{"age":35,"address":"MVP Colony"}' | jq_val '["data"]["age"]')
+[ "$UPD" = "35" ] && pass "Patient edited (age→35)" || fail "patient update" "$UPD"
+
+echo "▶ Invoice cancel (unpaid)"
+INV2=$(curl -s -X POST "$B/invoices" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "{\"patientId\":\"$PID\",\"items\":[{\"masterTestId\":\"$TSH\"}]}" | jq_val '["data"]["id"]')
+CST=$(curl -s -X POST "$B/invoices/$INV2/cancel" -H "$AUTH" | jq_val '["data"]["status"]')
+[ "$CST" = "CANCELLED" ] && pass "Unpaid invoice cancelled" || fail "cancel" "$CST"
+
 echo ""
 echo "🎉 ALL E2E CHECKS PASSED (lab code: $CODE)"

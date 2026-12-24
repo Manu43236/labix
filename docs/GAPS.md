@@ -7,8 +7,8 @@ _Last updated: 2026-12-25._
 
 ## Fixed
 - ✅ **MANAGER role** added (enum + migration `add_manager_role`), RBAC, nav, staff form, role-based landing.
-- ✅ **Super Admin login** moved onto `/login` via reserved code `000000` + mobile + 4-digit PIN; hidden `/super-admin/login` route retired (redirects to `/login`).
-- ✅ **Reserved code** `000000` (and all-zero variants) rejected for tenant creation.
+- ✅ **Super Admin login** unified onto `/login` (platform credentials handled internally); legacy `/super-admin/login` route retired (redirects to `/login`).
+- ✅ **Reserved lab codes** (all-zero variants) rejected for tenant creation.
 - ✅ **Role landing**: each role lands on its most useful page (Admin/Manager/Super Admin → dashboard, Receptionist → patients, Collector → collection, Technician → results, Pathologist → verification).
 - ✅ **Patient → Invoice**: clicking a patient opens a New Invoice prefilled for them (previously navigated to an ignored query param).
 - ✅ **Build output path** (NestJS dist) fixed by excluding `prisma/` from the TS build.
@@ -25,5 +25,5 @@ _Last updated: 2026-12-25._
 - ⛔ **labix-mobile business screens** — awaiting Zuzu's researched fields per role/screen (login shape, offline needs, barcode/GPS, per-screen field trims). Scaffold (structure/theme/nav/API client) is pre-authorized.
 
 ## Notes
-- The `000000` Super Admin mechanism is intentionally **not** documented in any tenant-facing surface. Keep it out of UI copy and tenant docs.
+- The platform/Super-Admin sign-in mechanism is intentionally **not** documented in any tenant-facing surface. Keep it out of UI copy and docs; config lives only in gitignored `.env`.
 - Secrets (DB password, Super Admin mobile/PIN) live only in gitignored `labix-api/.env`; `.env.example` carries placeholders.

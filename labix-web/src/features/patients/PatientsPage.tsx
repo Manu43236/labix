@@ -14,6 +14,7 @@ export function PatientsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [editPatient, setEditPatient] = useState<Patient | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['patients', search],
@@ -30,8 +31,27 @@ export function PatientsPage() {
     {
       key: 'action',
       header: '',
-      hideOnCard: true,
-      render: () => <i className="bi bi-chevron-right text-muted" />,
+      render: (p) => (
+        <div className="d-flex gap-2 justify-content-end">
+          <Button
+            size="sm"
+            variant="light"
+            className="border"
+            title="Edit patient"
+            onClick={(e) => { e.stopPropagation(); setEditPatient(p); }}
+          >
+            <i className="bi bi-pencil" />
+          </Button>
+          <Button
+            size="sm"
+            variant="outline-primary"
+            title="New invoice"
+            onClick={(e) => { e.stopPropagation(); navigate('/invoices', { state: { newInvoiceFor: p } }); }}
+          >
+            <i className="bi bi-receipt" />
+          </Button>
+        </div>
+      ),
     },
   ];
 
@@ -61,11 +81,11 @@ export function PatientsPage() {
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(p) => p.id}
-          onRowClick={(p) => navigate('/invoices', { state: { newInvoiceFor: p } })}
           empty={{ icon: 'bi-people', title: 'No patients found', hint: 'Register your first patient to begin.' }}
         />
       )}
       <PatientFormModal show={showForm} onClose={() => setShowForm(false)} />
+      <PatientFormModal show={!!editPatient} editPatient={editPatient} onClose={() => setEditPatient(null)} />
     </>
   );
 }

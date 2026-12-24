@@ -9,18 +9,18 @@ modules completed so far. New modules get their fields decided before building.
 
 ---
 
-## Auth / Users
+## Auth / Lab Staff
+
+Lab staff sign in with **Lab Code + Mobile + PIN** (no email/password anywhere).
 
 | Field | Type | Req | Default | Why |
 |---|---|---|---|---|
-| Super Admin email | email | ✓ | — | Platform owner logs in with email+password |
-| Super Admin password | string (≥6) | ✓ | — | Hashed (bcrypt), never stored plain |
 | Staff name | string | ✓ | — | Who performed an action (audit) |
 | Staff role | enum | ✓ | RECEPTIONIST | RBAC; one of ADMIN/MANAGER/RECEPTIONIST/COLLECTOR/TECHNICIAN/PATHOLOGIST |
 | Staff mobile | 10 digits | ✓ | — | Lab-role login id (FECOS-style), unique per lab |
-| Staff PIN | 4–6 digits | ✓ | — | Simple shared-device login; hashed |
+| Staff PIN | 4–6 digits | ✓ | — | Simple shared-device login; hashed (bcrypt) |
 
-> Lab staff never use email/password — **mobile + PIN** only, scoped by lab code.
+> Platform/Super-Admin provisioning is handled internally (see `labix-api/.env.example`), not documented here.
 
 ## Tenant (Lab) onboarding — Super Admin only
 

@@ -12,6 +12,7 @@ import { InvoiceStatusBadge, WorkflowStatusBadge } from '../../components/ui/Sta
 export function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const [showPay, setShowPay] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -19,6 +20,14 @@ export function InvoiceDetailPage() {
     queryKey: ['invoice', id],
     queryFn: () => unwrap<Invoice>(api.get(`/invoices/${id}`)),
     enabled: !!id,
+  });
+
+  const cancel = useMutation({
+    mutationFn: () => unwrap(api.post(`/invoices/${id}/cancel`)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['invoice', id] });
+      qc.invalidateQueries({ queryKey: ['invoices'] });
+    },
   });
 
   if (isLoading || !inv) return <Loader full />;
@@ -49,6 +58,17 @@ export function InvoiceDetailPage() {
             {inv.status !== 'PAID' && inv.status !== 'CANCELLED' && (
               <Button onClick={() => setShowPay(true)}>
                 <i className="bi bi-cash-coin me-1" /> Add Payment
+              </Button>
+            )}
+            {inv.paid === 0 && inv.status !== 'CANCELLED' && (
+              <Button
+                variant="outline-danger"
+                onClick={() => {
+                  if (confirm(`Cancel invoice ${inv.number}? This cannot be undone.`)) cancel.mutate();
+                }}
+                disabled={cancel.isPending}
+              >
+                <i className="bi bi-x-circle me-1" /> Cancel
               </Button>
             )}
           </>

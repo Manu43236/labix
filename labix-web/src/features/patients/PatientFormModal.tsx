@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Modal } from 'react-bootstrap';
@@ -15,19 +15,37 @@ interface FormValues {
 }
 
 // Single-form registration keyed by mobile. Typing a known mobile auto-fills.
+// Pass `editPatient` to edit an existing record instead of creating one.
 export function PatientFormModal({
   show,
   onClose,
   onCreated,
+  editPatient,
 }: {
   show: boolean;
   onClose: () => void;
   onCreated?: (p: Patient) => void;
+  editPatient?: Patient | null;
 }) {
   const qc = useQueryClient();
+  const isEdit = !!editPatient;
   const [error, setError] = useState('');
   const [found, setFound] = useState<Patient | null>(null);
   const { register, handleSubmit, reset, setValue, getValues, formState } = useForm<FormValues>();
+
+  // Prefill when editing.
+  useEffect(() => {
+    if (show && editPatient) {
+      reset({
+        mobile: editPatient.mobile,
+        name: editPatient.name,
+        gender: editPatient.gender,
+        age: String(editPatient.age),
+        email: editPatient.email ?? '',
+        address: editPatient.address ?? '',
+      });
+    }
+  }, [show, editPatient, reset]);
 
   const close = () => {
     reset();
@@ -54,17 +72,18 @@ export function PatientFormModal({
   };
 
   const mutation = useMutation({
-    mutationFn: (v: FormValues) =>
-      unwrap<Patient>(
-        api.post('/patients', {
-          mobile: v.mobile,
-          name: v.name,
-          gender: v.gender,
-          age: Number(v.age),
-          email: v.email || undefined,
-          address: v.address || undefined,
-        }),
-      ),
+    mutationFn: (v: FormValues) => {
+      const body = {
+        name: v.name,
+        gender: v.gender,
+        age: Number(v.age),
+        email: v.email || undefined,
+        address: v.address || undefined,
+      };
+      return isEdit
+        ? unwrap<Patient>(api.patch(`/patients/${editPatient!.id}`, body))
+        : unwrap<Patient>(api.post('/patients', { mobile: v.mobile, ...body }));
+    },
     onSuccess: (p) => {
       qc.invalidateQueries({ queryKey: ['patients'] });
       onCreated?.(p);
@@ -78,12 +97,12 @@ export function PatientFormModal({
       <Form onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })} noValidate>
         <Modal.Header closeButton>
           <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.15rem' }}>
-            Register Patient
+            {isEdit ? 'Edit Patient' : 'Register Patient'}
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {error && <Alert variant="danger" className="py-2">{error}</Alert>}
-          {found && (
+          {found && !isEdit && (
             <Alert variant="warning" className="py-2">
               A patient with this mobile already exists — update their details on the patient page instead.
             </Alert>
@@ -94,10 +113,13 @@ export function PatientFormModal({
               <Form.Control
                 inputMode="numeric"
                 placeholder="10-digit mobile"
+                readOnly={isEdit}
+                plaintext={isEdit}
                 {...register('mobile', { required: 'Mobile is required', pattern: { value: /^[0-9]{10}$/, message: 'Enter 10 digits' } })}
-                onBlur={lookup}
+                onBlur={isEdit ? undefined : lookup}
                 isInvalid={!!formState.errors.mobile}
               />
+              {isEdit && <Form.Text muted>Mobile is the patient key and cannot be changed.</Form.Text>}
               <Form.Control.Feedback type="invalid">{formState.errors.mobile?.message}</Form.Control.Feedback>
             </div>
             <div className="col-12">
@@ -130,8 +152,8 @@ export function PatientFormModal({
         </Modal.Body>
         <Modal.Footer>
           <Button variant="light" className="border" onClick={close}>Cancel</Button>
-          <Button type="submit" disabled={mutation.isPending || !!found}>
-            {mutation.isPending ? 'Saving…' : 'Register'}
+          <Button type="submit" disabled={mutation.isPending || (!!found && !isEdit)}>
+            {mutation.isPending ? 'Saving…' : isEdit ? 'Save Changes' : 'Register'}
           </Button>
         </Modal.Footer>
       </Form>
