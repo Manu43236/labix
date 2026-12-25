@@ -63,7 +63,14 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
   const mobileValid = MOBILE_RE.test(mobile);
   const patientReady = !!found || (searched && !!name && !!gender && !!age);
   const advanceValid = advancePaise >= 0 && advancePaise <= total;
-  const canSubmit = mobileValid && patientReady && selected.length > 0 && advanceValid && !submitting;
+  const hasTests = selected.length > 0;
+  const paymentReady = mobileValid && patientReady && hasTests && advanceValid;
+  const canSubmit = paymentReady && !submitting;
+
+  // Stepper reflects progress from existing form state — purely visual.
+  const stepsDone = [mobileValid && patientReady, hasTests, paymentReady];
+  const currentStep = stepsDone.findIndex((d) => !d);
+  const stepLabels = ['Patient', 'Tests', 'Payment'];
 
   const reset = () => {
     setError('');
@@ -149,17 +156,46 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
   };
 
   return (
-    <Modal show={show} onHide={close} size="lg" centered>
+    <Modal show={show} onHide={close} size="lg" centered scrollable fullscreen="sm-down">
       <Modal.Header closeButton>
-        <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.15rem' }}>
-          <i className="bi bi-clipboard2-pulse me-2" />Came for Test
+        <Modal.Title as="div" className="d-flex align-items-center gap-2">
+          <span className="lx-modal-icon"><i className="bi bi-clipboard2-pulse" /></span>
+          <div>
+            <div style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.1rem', lineHeight: 1.1 }}>Came for Test</div>
+            <div className="lx-modal-sub">Register, add tests &amp; take payment — one flow</div>
+          </div>
         </Modal.Title>
       </Modal.Header>
       <Modal.Body>
+        {/* Stepper — current & completed states derived from form state */}
+        <div className="lx-stepper">
+          {stepLabels.map((label, i) => {
+            const done = stepsDone[i];
+            const current = !done && i === currentStep;
+            return (
+              <div
+                key={label}
+                className={`lx-stepper-item${done ? ' is-done' : ''}${current ? ' is-current' : ''}`}
+              >
+                <span className="lx-stepper-dot">
+                  {done ? <i className="bi bi-check-lg" /> : i + 1}
+                </span>
+                <span className="lx-stepper-label">{label}</span>
+              </div>
+            );
+          })}
+        </div>
+
         {error && <Alert variant="danger" className="py-2">{error}</Alert>}
 
         {/* 1 — Patient */}
-        <h6 style={{ fontWeight: 700, color: 'var(--lx-navy)' }}>1 · Patient</h6>
+        <div className="lx-step">
+          <span className="lx-step-badge">{stepsDone[0] ? <i className="bi bi-check-lg" /> : 1}</span>
+          <div>
+            <div className="lx-step-title">Patient</div>
+            <p className="lx-step-sub">Look up by mobile, or add a new one</p>
+          </div>
+        </div>
         <div className="d-flex gap-2 mb-2">
           <Form.Control
             inputMode="numeric"
@@ -216,7 +252,13 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
         )}
 
         {/* 2 — Tests */}
-        <h6 style={{ fontWeight: 700, color: 'var(--lx-navy)' }} className="mt-3">2 · Tests</h6>
+        <div className="lx-step">
+          <span className="lx-step-badge">{stepsDone[1] ? <i className="bi bi-check-lg" /> : 2}</span>
+          <div>
+            <div className="lx-step-title">Tests</div>
+            <p className="lx-step-sub">Search and add the tests ordered</p>
+          </div>
+        </div>
         <Form.Control placeholder="Search tests to add…" value={testSearch} onChange={(e) => setTestSearch(e.target.value)} className="mb-2" />
         {testSearch && filteredTests.length > 0 && (
           <div className="lx-card mb-2" style={{ overflow: 'hidden' }}>
@@ -254,7 +296,13 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
         )}
 
         {/* 3 — Payment */}
-        <h6 style={{ fontWeight: 700, color: 'var(--lx-navy)' }} className="mt-3">3 · Payment</h6>
+        <div className="lx-step">
+          <span className="lx-step-badge">{stepsDone[2] ? <i className="bi bi-check-lg" /> : 3}</span>
+          <div>
+            <div className="lx-step-title">Payment</div>
+            <p className="lx-step-sub">Apply discount and collect any advance</p>
+          </div>
+        </div>
         <div className="lx-card lx-card-pad">
           <div className="d-flex justify-content-between mb-2">
             <span className="text-muted">Subtotal</span>
@@ -303,9 +351,10 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
       </Modal.Body>
       <Modal.Footer>
         <Button variant="light" className="border" onClick={close}>Cancel</Button>
-        <Button disabled={!canSubmit} onClick={submit}>
-          {submitting ? 'Submitting…' : `Save & Bill · ${rupeesPlain(total)}`}
-        </Button>
+        <button type="button" className="btn lx-btn-cta" disabled={!canSubmit} onClick={submit}>
+          <i className="bi bi-receipt" />
+          {submitting ? 'Submitting…' : `Save & Bill · ₹${rupeesPlain(total)}`}
+        </button>
       </Modal.Footer>
     </Modal>
   );

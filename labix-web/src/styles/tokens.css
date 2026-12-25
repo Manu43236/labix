@@ -10,6 +10,12 @@
   --lx-cyan: #38b2c9;
   --lx-green: #7cb86a;
 
+  /* Action accent — indigo→cyan, used for primary CTAs on dashboard + billing modal */
+  --lx-indigo: #4f46e5;
+  --lx-indigo-600: #4338ca;
+  --lx-indigo-700: #3730a3;
+  --lx-grad-cta: linear-gradient(135deg, var(--lx-indigo) 0%, var(--lx-cyan) 100%);
+
   /* Semantic surfaces */
   --lx-bg: #f4f7f8;
   --lx-surface: #ffffff;

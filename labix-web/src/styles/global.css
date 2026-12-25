@@ -43,6 +43,20 @@ a {
 .btn:active {
   transform: translateY(1px);
 }
+/* Tap targets: primary controls meet the 44px minimum (WCAG 2.5.8).
+   Compact row/icon actions opt out via .btn-sm / .btn-icon. */
+.btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-sm {
+  min-height: 34px;
+}
+.btn-icon {
+  min-height: 0;
+}
 
 /* ---------- Cards / surfaces ---------- */
 .lx-card {
@@ -329,6 +343,10 @@ a {
   border-color: var(--lx-border);
   font-size: var(--lx-text-base);
   padding: 0.5rem 0.75rem;
+  min-height: 44px;
+}
+textarea.form-control {
+  min-height: 72px;
 }
 .form-control:focus,
 .form-select:focus {
@@ -417,6 +435,249 @@ a {
 .lx-segment button.active {
   background: var(--lx-teal);
   color: #fff;
+}
+
+/* ---------- Primary CTA (indigo→cyan) ---------- */
+.lx-btn-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #fff;
+  background: var(--lx-grad-cta);
+  border: none;
+  font-weight: 700;
+  border-radius: var(--lx-radius-sm);
+  padding: 0.6rem 1.15rem;
+  box-shadow: 0 8px 20px rgba(67, 56, 202, 0.26);
+  transition: transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out), filter var(--duration-fast);
+}
+.lx-btn-cta:hover {
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(67, 56, 202, 0.34);
+  filter: brightness(1.04);
+}
+.lx-btn-cta:active {
+  transform: translateY(0);
+}
+.lx-btn-cta:focus-visible {
+  outline: 2px solid var(--lx-indigo);
+  outline-offset: 2px;
+}
+.lx-btn-cta:disabled {
+  opacity: 0.55;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+.lx-btn-cta i {
+  font-size: 1.1rem;
+}
+
+/* ---------- Dashboard hero / action panel ---------- */
+.lx-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  background: var(--lx-surface);
+  border: 1px solid var(--lx-border);
+  border-radius: var(--lx-radius-lg);
+  box-shadow: var(--lx-shadow-sm);
+  padding: 1.35rem 1.5rem;
+  margin-bottom: 1.25rem;
+  position: relative;
+  overflow: hidden;
+}
+.lx-hero::after {
+  content: '';
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(79, 70, 229, 0.1), transparent 70%);
+  top: -170px;
+  right: -90px;
+  pointer-events: none;
+}
+.lx-hero-text {
+  min-width: 0;
+  position: relative;
+}
+.lx-hero-eyebrow {
+  font-size: var(--lx-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  color: var(--lx-indigo-600);
+  margin: 0 0 0.2rem;
+}
+.lx-hero-title {
+  font-size: var(--lx-text-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--lx-navy);
+  margin: 0;
+}
+.lx-hero-sub {
+  color: var(--lx-text-muted);
+  font-size: var(--lx-text-sm);
+  margin: 0.2rem 0 0;
+}
+.lx-hero-cta {
+  position: relative;
+  padding: 0.7rem 1.3rem;
+  flex: none;
+}
+.lx-hero-cta .cta-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+.lx-hero-cta .cta-label small {
+  font-weight: 500;
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+@media (max-width: 575.98px) {
+  .lx-hero {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 1.2rem 1.25rem;
+  }
+  .lx-hero-cta {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ---------- Stepper (Came for Test: Patient → Tests → Payment) ---------- */
+.lx-stepper {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  margin: 0.25rem 0 1.25rem;
+}
+.lx-stepper-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  gap: 0.4rem;
+}
+/* connector line to the previous node */
+.lx-stepper-item:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 0.95rem;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--lx-border);
+  z-index: 0;
+}
+.lx-stepper-item.is-done::before,
+.lx-stepper-item.is-current::before {
+  background: var(--lx-indigo);
+}
+.lx-stepper-dot {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.8rem;
+  background: var(--lx-surface);
+  border: 2px solid var(--lx-border);
+  color: var(--lx-text-muted);
+  position: relative;
+  z-index: 1;
+  transition: background var(--duration-fast), border-color var(--duration-fast),
+    color var(--duration-fast), box-shadow var(--duration-fast);
+}
+.lx-stepper-item.is-done .lx-stepper-dot {
+  background: var(--lx-grad-cta);
+  border-color: transparent;
+  color: #fff;
+}
+.lx-stepper-item.is-current .lx-stepper-dot {
+  border-color: var(--lx-indigo);
+  color: var(--lx-indigo-600);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
+}
+.lx-stepper-label {
+  font-size: var(--lx-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--lx-text-muted);
+  line-height: 1.1;
+}
+.lx-stepper-item.is-done .lx-stepper-label,
+.lx-stepper-item.is-current .lx-stepper-label {
+  color: var(--lx-navy);
+}
+
+/* ---------- Modal step sections (numbered) ---------- */
+.lx-modal-icon {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 10px;
+  background: var(--lx-grad-cta);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  flex: none;
+  box-shadow: 0 4px 12px rgba(67, 56, 202, 0.3);
+}
+.lx-modal-sub {
+  font-size: var(--lx-text-xs);
+  color: var(--lx-text-muted);
+  font-weight: 500;
+}
+.lx-step {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.4rem 0 0.85rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--lx-border);
+}
+.lx-step:first-of-type {
+  margin-top: 0.25rem;
+  padding-top: 0;
+  border-top: none;
+}
+.lx-step-badge {
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+  background: var(--lx-grad-cta);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-shadow: 0 2px 6px rgba(67, 56, 202, 0.3);
+}
+.lx-step-title {
+  font-weight: 700;
+  color: var(--lx-navy);
+  font-size: var(--lx-text-base);
+  line-height: 1.1;
+}
+.lx-step-sub {
+  color: var(--lx-text-muted);
+  font-size: var(--lx-text-xs);
+  margin: 0;
 }
 
 /* print A4 report */

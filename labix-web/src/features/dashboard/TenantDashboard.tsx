@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from 'react-bootstrap';
 import {
   Area,
   AreaChart,
@@ -17,7 +16,6 @@ import { api, unwrap } from '../../lib/api';
 import { rupees } from '../../lib/fmt';
 import type { Dashboard } from '../../domain/types';
 import { useAuth } from '../../auth/AuthContext';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import { Loader } from '../../components/ui/Loader';
 import { CameForTestModal } from '../invoices/CameForTestModal';
@@ -51,19 +49,27 @@ export function TenantDashboard() {
   }));
   const pipeline = PIPELINE_ORDER.map((k) => ({ name: k.replace('_', ' '), key: k, value: data.pipeline[k] }));
 
+  const firstName = (user?.name ?? '').split(' ')[0] || 'there';
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        subtitle="Your lab at a glance"
-        actions={
-          canBill && (
-            <Button size="lg" onClick={() => setShowCameForTest(true)}>
-              <i className="bi bi-clipboard2-pulse me-2" />Came for Test
-            </Button>
-          )
-        }
-      />
+      <div className="lx-hero">
+        <div className="lx-hero-text">
+          <p className="lx-hero-eyebrow">{user?.tenantName ?? 'Dashboard'} · {today}</p>
+          <h1 className="lx-hero-title">Welcome back, {firstName}</h1>
+          <p className="lx-hero-sub">Here's how your lab is doing today.</p>
+        </div>
+        {canBill && (
+          <button type="button" className="btn lx-btn-cta lx-hero-cta" onClick={() => setShowCameForTest(true)}>
+            <i className="bi bi-clipboard2-pulse" />
+            <span className="cta-label">
+              Came for Test
+              <small>Register &amp; bill a walk-in</small>
+            </span>
+          </button>
+        )}
+      </div>
       {canBill && <CameForTestModal show={showCameForTest} onClose={() => setShowCameForTest(false)} />}
 
       <div className="row g-3 mb-4">
