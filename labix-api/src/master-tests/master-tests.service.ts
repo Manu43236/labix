@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CreateCategoryDto, CreateMasterTestDto, SetTenantTestDto, UpdateMasterTestDto } from './dto';
+import { CreateCategoryDto, CreateMasterTestDto, SetTenantTestDto, UpdateMasterTestDto, UpsertLabTestDto } from './dto';
 
 @Injectable()
 export class MasterTestsService {
@@ -17,7 +17,7 @@ export class MasterTestsService {
   }
 
   async createCategory(dto: CreateCategoryDto) {
-    const exists = await this.prisma.testCategory.findUnique({ where: { name: dto.name } });
+    const exists = await this.prisma.testCategory.findFirst({ where: { name: dto.name, tenantId: null } });
     if (exists) throw new ConflictException('Category already exists');
     return this.prisma.testCategory.create({ data: { name: dto.name } });
   }
@@ -25,13 +25,13 @@ export class MasterTestsService {
   listMasterTests() {
     return this.prisma.masterTest.findMany({
       orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
-      include: { category: { select: { name: true } } },
+      include: { category: { select: { name: true } }, parameters: { orderBy: { sortOrder: "asc" } } },
     });
   }
 
   async createMasterTest(dto: CreateMasterTestDto, actorId: string) {
     const code = dto.code.toUpperCase();
-    const dup = await this.prisma.masterTest.findUnique({ where: { code } });
+    const dup = await this.prisma.masterTest.findFirst({ where: { code, tenantId: null } });
     if (dup) throw new ConflictException(`Test code "${code}" already exists`);
     const test = await this.prisma.masterTest.create({ data: { ...dto, code } });
     await this.audit.log({ userId: actorId, action: 'MASTERTEST_CREATE', entity: 'MasterTest', entityId: test.id });
@@ -52,9 +52,9 @@ export class MasterTestsService {
   async catalogForTenant(tenantId: string) {
     const [masters, tenantTests] = await Promise.all([
       this.prisma.masterTest.findMany({
-        where: { active: true },
+        where: { active: true, OR: [{ tenantId: null }, { tenantId }] },
         orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
-        include: { category: { select: { name: true } } },
+        include: { category: { select: { name: true } }, parameters: { orderBy: { sortOrder: "asc" } } },
       }),
       this.prisma.tenantTest.findMany({ where: { tenantId } }),
     ]);
@@ -67,7 +67,7 @@ export class MasterTestsService {
         name: m.name,
         category: m.category.name,
         sampleType: m.sampleType,
-        basePrice: m.basePrice,
+        basePrice: m.basePrice, categoryId: m.categoryId, unit: m.unit, method: m.method, refLow: m.refRangeLow, refHigh: m.refRangeHigh, refText: m.refRangeText, tatHours: m.tatHours, fastingRequired: m.fastingRequired, preparation: m.preparation, description: m.description, isOwnTest: m.tenantId === tenantId, parameters: m.parameters,
         enabled: tt?.enabled ?? false,
         price: tt?.price ?? m.basePrice,
       };
@@ -113,5 +113,58 @@ export class MasterTestsService {
       refRangeText: r.masterTest.refRangeText,
       price: r.price,
     }));
+  }
+  async listLabCategories(tenantId: string) {
+        return this.prisma.testCategory.findMany({ where: { OR: [{ tenantId: null }, { tenantId }] }, orderBy: { name: "asc" } });
+  }
+
+  async createLabCategory(tenantId: string, actorId: string, dto: CreateCategoryDto) {
+        const existing = await this.prisma.testCategory.findFirst({ where: { name: dto.name, OR: [{ tenantId: null }, { tenantId }] } });
+    if (existing) throw new ConflictException("Category already exists");
+    const created = await this.prisma.testCategory.create({ data: { name: dto.name, tenantId } });
+    await this.audit.log({ action: "CREATE", entity: "TestCategory", entityId: created.id, userId: actorId, tenantId, meta: { after: created } });
+    return created;
+  }
+
+  private parameterData(dto: UpsertLabTestDto) {
+    return (dto.parameters ?? []).filter((p) => p.name.trim()).map((p, i) => ({ name: p.name.trim(), code: p.code?.trim() || null, resultType: ["NUMBER", "TEXT", "CHOICE"].includes(p.resultType ?? "") ? p.resultType! : "NUMBER", unit: p.unit?.trim() || null, refLow: p.refLow ?? null, refHigh: p.refHigh ?? null, refText: p.refText?.trim() || null, options: p.options?.trim() || null, sortOrder: i }));
+  }
+
+  private async validateLabTest(tenantId: string, dto: UpsertLabTestDto, excludeId?: string) {
+    const category = await this.prisma.testCategory.findFirst({ where: { id: dto.categoryId, OR: [{ tenantId: null }, { tenantId }] } });
+    if (!category) throw new NotFoundException("Category not found");
+    const code = dto.code.trim().toUpperCase();
+    const dup = await this.prisma.masterTest.findFirst({ where: { code, OR: [{ tenantId: null }, { tenantId }], ...(excludeId ? { id: { not: excludeId } } : {}) } });
+    if (dup) throw new ConflictException("A test with this code already exists");
+    return code;
+  }
+
+  async createLabTest(tenantId: string, actorId: string, dto: UpsertLabTestDto) {
+        const code = await this.validateLabTest(tenantId, dto);
+    const created = await this.prisma.masterTest.create({ data: { code, name: dto.name.trim(), categoryId: dto.categoryId, tenantId, sampleType: dto.sampleType, unit: dto.unit?.trim() || null, method: dto.method?.trim() || null, basePrice: dto.basePrice, tatHours: dto.tatHours ?? null, fastingRequired: dto.fastingRequired ?? false, preparation: dto.preparation?.trim() || null, description: dto.description?.trim() || null, active: dto.isActive ?? true, parameters: { create: this.parameterData(dto) } }, include: { category: { select: { name: true } }, parameters: { orderBy: { sortOrder: "asc" } } } });
+    await this.prisma.tenantTest.upsert({ where: { tenantId_masterTestId: { tenantId, masterTestId: created.id } }, create: { tenantId, masterTestId: created.id, enabled: true, price: dto.basePrice }, update: { enabled: true, price: dto.basePrice } });
+    await this.audit.log({ action: "CREATE", entity: "MasterTest", entityId: created.id, userId: actorId, tenantId, meta: { after: created } });
+    return created;
+  }
+
+  async updateLabTest(tenantId: string, actorId: string, id: string, dto: UpsertLabTestDto) {
+        const existing = await this.prisma.masterTest.findFirst({ where: { id, tenantId } });
+    if (!existing) throw new NotFoundException("Lab test not found");
+    const code = await this.validateLabTest(tenantId, dto, id);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.testParameter.deleteMany({ where: { masterTestId: id } });
+      return tx.masterTest.update({ where: { id }, data: { code, name: dto.name.trim(), categoryId: dto.categoryId, sampleType: dto.sampleType, unit: dto.unit?.trim() || null, method: dto.method?.trim() || null, basePrice: dto.basePrice, tatHours: dto.tatHours ?? null, fastingRequired: dto.fastingRequired ?? false, preparation: dto.preparation?.trim() || null, description: dto.description?.trim() || null, active: dto.isActive ?? true, parameters: { create: this.parameterData(dto) } }, include: { category: { select: { name: true } }, parameters: { orderBy: { sortOrder: "asc" } } } });
+    });
+    await this.audit.log({ action: "UPDATE", entity: "MasterTest", entityId: id, userId: actorId, tenantId, meta: { before: existing, after: updated } });
+    return updated;
+  }
+
+  async deleteLabTest(tenantId: string, actorId: string, id: string) {
+        const existing = await this.prisma.masterTest.findFirst({ where: { id, tenantId } });
+    if (!existing) throw new NotFoundException("Lab test not found");
+    await this.prisma.masterTest.update({ where: { id }, data: { active: false } });
+    await this.prisma.tenantTest.updateMany({ where: { tenantId, masterTestId: id }, data: { enabled: false } });
+    await this.audit.log({ action: "DELETE", entity: "MasterTest", entityId: id, userId: actorId, tenantId, meta: { before: existing } });
+    return { ok: true };
   }
 }

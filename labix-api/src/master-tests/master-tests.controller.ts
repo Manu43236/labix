@@ -1,8 +1,8 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
 import { Roles } from '../common/roles.decorator';
-import { CreateCategoryDto, CreateMasterTestDto, SetTenantTestDto, UpdateMasterTestDto } from './dto';
+import { CreateCategoryDto, CreateMasterTestDto, SetTenantTestDto, UpdateMasterTestDto, UpsertLabTestDto } from './dto';
 import { MasterTestsService } from './master-tests.service';
 
 @Controller('master-tests')
@@ -68,4 +68,23 @@ export class MasterTestsController {
   enabled(@CurrentUser() user: AuthUser) {
     return this.svc.enabledForTenant(this.tenantOf(user));
   }
+  @Get("lab-categories")
+  @Roles(Role.ADMIN, Role.MANAGER)
+  labCategories(@CurrentUser() user: AuthUser) { return this.svc.listLabCategories(this.tenantOf(user)); }
+
+  @Post("lab-categories")
+  @Roles(Role.ADMIN)
+  createLabCategory(@Body() dto: CreateCategoryDto, @CurrentUser() user: AuthUser) { return this.svc.createLabCategory(this.tenantOf(user), user.sub, dto); }
+
+  @Post("lab-tests")
+  @Roles(Role.ADMIN)
+  createLabTest(@Body() dto: UpsertLabTestDto, @CurrentUser() user: AuthUser) { return this.svc.createLabTest(this.tenantOf(user), user.sub, dto); }
+
+  @Patch("lab-tests/:id")
+  @Roles(Role.ADMIN)
+  updateLabTest(@Param("id") id: string, @Body() dto: UpsertLabTestDto, @CurrentUser() user: AuthUser) { return this.svc.updateLabTest(this.tenantOf(user), user.sub, id, dto); }
+
+  @Delete("lab-tests/:id")
+  @Roles(Role.ADMIN)
+  deleteLabTest(@Param("id") id: string, @CurrentUser() user: AuthUser) { return this.svc.deleteLabTest(this.tenantOf(user), user.sub, id); }
 }

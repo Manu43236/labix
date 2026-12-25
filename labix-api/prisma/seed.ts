@@ -60,16 +60,9 @@ async function main() {
   console.log(`✔ Super Admin ready: ${email}${mobile ? ' (platform login configured)' : ''}`);
 
   for (const [categoryName, tests] of Object.entries(LIBRARY)) {
-    const category = await prisma.testCategory.upsert({
-      where: { name: categoryName },
-      update: {},
-      create: { name: categoryName },
-    });
+    const category = (await prisma.testCategory.findFirst({ where: { name: categoryName, tenantId: null } })) ?? (await prisma.testCategory.create({ data: { name: categoryName } }));
     for (const t of tests) {
-      await prisma.masterTest.upsert({
-        where: { code: t.code! },
-        update: {},
-        create: {
+      const existingTest = await prisma.masterTest.findFirst({ where: { code: t.code!, tenantId: null } }); if (!existingTest) await prisma.masterTest.create({ data: {
           code: t.code!,
           name: t.name!,
           categoryId: category.id,
@@ -80,8 +73,7 @@ async function main() {
           refRangeText: t.rangeText ?? null,
           method: t.method ?? null,
           basePrice: t.price ?? 0,
-        },
-      });
+        } });
     }
   }
   console.log('✔ Master test library seeded');

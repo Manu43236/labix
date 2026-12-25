@@ -62,47 +62,51 @@ enum Gender {
 }
 
 model Tenant {
-  id         String   @id @default(uuid())
-  name       String
-  code       String   @unique // short slug, e.g. VIZAG01
-  phone      String?
-  email      String?
-  address    String?  @db.Text
-  city       String?
-  active     Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique // short slug, e.g. VIZAG01
+  phone     String?
+  email     String?
+  address   String?  @db.Text
+  city      String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  users        User[]
-  patients     Patient[]
-  tenantTests  TenantTest[]
-  invoices     Invoice[]
-  auditLogs    AuditLog[]
+  users         User[]
+  patients      Patient[]
+  tenantTests   TenantTest[]
+  invoices      Invoice[]
+  auditLogs     AuditLog[]
+  ownTests      MasterTest[]
+  ownCategories TestCategory[]
 
   @@index([active])
 }
 
 model User {
-  id           String    @id @default(uuid())
+  id           String   @id @default(uuid())
   tenantId     String? // null only for SUPER_ADMIN
-  tenant       Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   name         String
   role         Role
   // Super Admin auth
-  email        String?   @unique
+  email        String?  @unique
   passwordHash String?
   // Lab-role auth (mobile + PIN), unique per tenant
   mobile       String?
   pinHash      String?
-  active       Boolean   @default(true)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  invoicesCreated Invoice[]       @relation("InvoiceCreatedBy")
-  resultsEntered  InvoiceItem[]   @relation("ResultEnteredBy")
-  resultsVerified InvoiceItem[]   @relation("ResultVerifiedBy")
+  invoicesCreated Invoice[]      @relation("InvoiceCreatedBy")
+  resultsEntered  InvoiceItem[]  @relation("ResultEnteredBy")
+  resultsVerified InvoiceItem[]  @relation("ResultVerifiedBy")
   payments        Payment[]
   auditLogs       AuditLog[]
+  TestCategory    TestCategory[]
+  MasterTest      MasterTest[]
 
   @@unique([tenantId, mobile])
   @@index([tenantId, role])
@@ -111,34 +115,69 @@ model User {
 // ---- Shared master test library (global) ----
 
 model TestCategory {
-  id    String       @id @default(uuid())
-  name  String       @unique
-  tests MasterTest[]
+  id       String       @id @default(uuid())
+  tenantId String?
+  tenant   Tenant?      @relation(fields: [tenantId], references: [id])
+  name     String
+  tests    MasterTest[]
+  User     User?        @relation(fields: [userId], references: [id])
+  userId   String?
+
+  @@unique([tenantId, name])
 }
 
 model MasterTest {
-  id            String       @id @default(uuid())
-  code          String       @unique // e.g. CBC, LFT, TSH
-  name          String
-  categoryId    String
-  category      TestCategory @relation(fields: [categoryId], references: [id])
-  sampleType    SampleType   @default(BLOOD)
-  unit          String? // e.g. g/dL
-  refRangeLow   Float?
-  refRangeHigh  Float?
-  refRangeText  String? // free-text range when numeric does not fit
-  method        String?
-  basePrice     Int          @default(0) // paise
-  active        Boolean      @default(true)
-  createdAt     DateTime     @default(now())
+  id              String       @id @default(uuid())
+  code            String
+  name            String
+  tenantId        String?
+  tenant          Tenant?      @relation(fields: [tenantId], references: [id])
+  categoryId      String
+  category        TestCategory @relation(fields: [categoryId], references: [id])
+  sampleType      SampleType   @default(BLOOD)
+  unit            String? // e.g. g/dL
+  refRangeLow     Float?
+  refRangeHigh    Float?
+  refRangeText    String? // free-text range when numeric does not fit
+  method          String?
+  basePrice       Int          @default(0) // paise
+  tatHours        Int?
+  fastingRequired Boolean      @default(false)
+  preparation     String?      @db.Text
+  description     String?      @db.Text
+  active          Boolean      @default(true)
+  createdAt       DateTime     @default(now())
 
-  tenantTests TenantTest[]
+  tenantTests  TenantTest[]
+  parameters   TestParameter[]
   invoiceItems InvoiceItem[]
+  User         User?           @relation(fields: [userId], references: [id])
+  userId       String?
 
   @@index([categoryId])
 }
 
 // Tenant enables/disables a master test and sets its own price.
+model TestParameter {
+  id           String     @id @default(uuid())
+  masterTestId String
+  masterTest   MasterTest @relation(fields: [masterTestId], references: [id], onDelete: Cascade)
+  name         String
+  code         String?
+  resultType   String     @default("NUMBER")
+  unit         String?
+  refLow       Float?
+  refHigh      Float?
+  refText      String?
+  options      String?    @db.Text
+  sortOrder    Int        @default(0)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([masterTestId, sortOrder])
+}
+
 model TenantTest {
   id           String     @id @default(uuid())
   tenantId     String
@@ -215,40 +254,40 @@ model InvoiceItem {
   status       WorkflowStatus @default(PENDING)
 
   // Collection capture (filled by the Collector, possibly offline then synced)
-  barcode            String?
-  collectedAt        DateTime?
-  sampleCondition    String?
-  collectionRemarks  String?   @db.Text
-  gpsLat             Float?
-  gpsLng             Float?
+  barcode           String?
+  collectedAt       DateTime?
+  sampleCondition   String?
+  collectionRemarks String?   @db.Text
+  gpsLat            Float?
+  gpsLng            Float?
 
   // Result (instant report, stored in DB, no PDF)
-  resultValue    String?
-  resultUnit     String?
-  refRange       String?
-  resultFlag     String? // H / L / N
-  resultNote     String?  @db.Text
-  enteredById    String?
-  enteredBy      User?    @relation("ResultEnteredBy", fields: [enteredById], references: [id])
-  enteredAt      DateTime?
-  verifiedById   String?
-  verifiedBy     User?    @relation("ResultVerifiedBy", fields: [verifiedById], references: [id])
-  verifiedAt     DateTime?
+  resultValue  String?
+  resultUnit   String?
+  refRange     String?
+  resultFlag   String? // H / L / N
+  resultNote   String?   @db.Text
+  enteredById  String?
+  enteredBy    User?     @relation("ResultEnteredBy", fields: [enteredById], references: [id])
+  enteredAt    DateTime?
+  verifiedById String?
+  verifiedBy   User?     @relation("ResultVerifiedBy", fields: [verifiedById], references: [id])
+  verifiedAt   DateTime?
 
   @@index([invoiceId])
   @@index([status])
 }
 
 model Payment {
-  id          String      @id @default(uuid())
-  invoiceId   String
-  invoice     Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  amount      Int // paise
-  mode        PaymentMode @default(CASH)
-  reference   String?
+  id           String      @id @default(uuid())
+  invoiceId    String
+  invoice      Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount       Int // paise
+  mode         PaymentMode @default(CASH)
+  reference    String?
   receivedById String
-  receivedBy  User        @relation(fields: [receivedById], references: [id])
-  createdAt   DateTime    @default(now())
+  receivedBy   User        @relation(fields: [receivedById], references: [id])
+  createdAt    DateTime    @default(now())
 
   @@index([invoiceId])
 }
