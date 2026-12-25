@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Modal } from 'react-bootstrap';
+import { Alert, Button, Form } from 'react-bootstrap';
 import { Controller, useForm } from 'react-hook-form';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { rupees, toPaise } from '../../lib/fmt';
@@ -9,6 +9,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { Drawer } from '../../components/ui/Drawer';
 
 const SAMPLE_TYPES = ['BLOOD', 'SERUM', 'PLASMA', 'URINE', 'STOOL', 'SWAB', 'OTHER'];
 
@@ -103,22 +104,25 @@ function CategoryModal({ show, onClose, onSaved }: { show: boolean; onClose: () 
   });
 
   return (
-    <Modal show={show} onHide={onClose} centered>
-      <Form onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })}>
-        <Modal.Header closeButton>
-          <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.1rem' }}>New Category</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          {error && <Alert variant="danger" className="py-2">{error}</Alert>}
-          <Form.Label>Category Name</Form.Label>
-          <Form.Control placeholder="e.g. Hematology" {...register('name', { required: true })} isInvalid={!!formState.errors.name} />
-        </Modal.Body>
-        <Modal.Footer>
+    <Drawer
+      open={show}
+      onClose={onClose}
+      width={420}
+      icon="bi-folder-plus"
+      title="New Category"
+      footer={
+        <>
           <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={mutation.isPending}>Save</Button>
-        </Modal.Footer>
+          <Button type="submit" form="category-form" disabled={mutation.isPending}>Save</Button>
+        </>
+      }
+    >
+      <Form id="category-form" onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })}>
+        {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+        <Form.Label>Category Name</Form.Label>
+        <Form.Control placeholder="e.g. Hematology" {...register('name', { required: true })} isInvalid={!!formState.errors.name} />
       </Form>
-    </Modal>
+    </Drawer>
   );
 }
 
@@ -176,14 +180,22 @@ function TestModal({
   });
 
   return (
-    <Modal show={show} onHide={onClose} size="lg" centered>
-      <Form onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })} noValidate>
-        <Modal.Header closeButton>
-          <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.1rem' }}>New Master Test</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          {error && <Alert variant="danger" className="py-2">{error}</Alert>}
-          <div className="row g-3">
+    <Drawer
+      open={show}
+      onClose={onClose}
+      width={720}
+      icon="bi-flask"
+      title="New Master Test"
+      footer={
+        <>
+          <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
+          <Button type="submit" form="master-test-form" disabled={mutation.isPending}>{mutation.isPending ? 'Saving…' : 'Save Test'}</Button>
+        </>
+      }
+    >
+      <Form id="master-test-form" onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })} noValidate>
+        {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+        <div className="row g-3">
             <div className="col-md-8">
               <Form.Label>Test Name</Form.Label>
               <Form.Control {...register('name', { required: true })} isInvalid={!!formState.errors.name} placeholder="Complete Blood Count" />
@@ -250,12 +262,7 @@ function TestModal({
               <Form.Control {...register('method')} placeholder="e.g. Spectrophotometry" />
             </div>
           </div>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Saving…' : 'Save Test'}</Button>
-        </Modal.Footer>
       </Form>
-    </Modal>
+    </Drawer>
   );
 }

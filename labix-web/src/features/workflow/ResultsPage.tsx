@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Modal } from 'react-bootstrap';
+import { Alert, Button, Form } from 'react-bootstrap';
+import { Drawer } from '../../components/ui/Drawer';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
@@ -99,37 +100,40 @@ function ResultModal({ item, onClose, onSaved }: { item: WorkItem; onClose: () =
   });
 
   return (
-    <Modal show onHide={onClose} centered>
-      <Modal.Header closeButton>
-        <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.1rem' }}>{item.testName}</Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        {error && <Alert variant="danger" className="py-2">{error}</Alert>}
-        <p className="lx-page-sub mb-3">
-          {item.invoice.patient.name} · {item.invoice.number}
-          {ref && <> · Reference {ref} {unit}</>}
-        </p>
-        <div className="row g-3">
-          <div className="col-7">
-            <Form.Label>Result {unit && <span className="text-muted">({unit})</span>}</Form.Label>
-            <Form.Control value={resultValue} onChange={(e) => setResultValue(e.target.value)} autoFocus />
-          </div>
-          <div className="col-5">
-            <Form.Label>Flag</Form.Label>
-            <SearchableSelect value={resultFlag} onChange={setResultFlag} options={RESULT_FLAGS} />
-          </div>
-          <div className="col-12">
-            <Form.Label>Note <span className="text-muted">(optional)</span></Form.Label>
-            <Form.Control as="textarea" rows={2} value={resultNote} onChange={(e) => setResultNote(e.target.value)} />
-          </div>
+    <Drawer
+      open
+      onClose={onClose}
+      width={480}
+      icon="bi-pencil-square"
+      title={item.testName}
+      footer={
+        <>
+          <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
+          <Button disabled={!resultValue || mutation.isPending} onClick={() => { setError(''); mutation.mutate(); }}>
+            {mutation.isPending ? 'Saving…' : 'Save Result'}
+          </Button>
+        </>
+      }
+    >
+      {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+      <p className="lx-page-sub mb-3">
+        {item.invoice.patient.name} · {item.invoice.number}
+        {ref && <> · Reference {ref} {unit}</>}
+      </p>
+      <div className="row g-3">
+        <div className="col-7">
+          <Form.Label>Result {unit && <span className="text-muted">({unit})</span>}</Form.Label>
+          <Form.Control value={resultValue} onChange={(e) => setResultValue(e.target.value)} autoFocus />
         </div>
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
-        <Button disabled={!resultValue || mutation.isPending} onClick={() => { setError(''); mutation.mutate(); }}>
-          {mutation.isPending ? 'Saving…' : 'Save Result'}
-        </Button>
-      </Modal.Footer>
-    </Modal>
+        <div className="col-5">
+          <Form.Label>Flag</Form.Label>
+          <SearchableSelect value={resultFlag} onChange={setResultFlag} options={RESULT_FLAGS} />
+        </div>
+        <div className="col-12">
+          <Form.Label>Note <span className="text-muted">(optional)</span></Form.Label>
+          <Form.Control as="textarea" rows={2} value={resultNote} onChange={(e) => setResultNote(e.target.value)} />
+        </div>
+      </div>
+    </Drawer>
   );
 }

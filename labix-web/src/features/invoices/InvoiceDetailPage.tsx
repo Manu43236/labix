@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Alert, Button, Form, Modal } from 'react-bootstrap';
+import { Alert, Button, Form } from 'react-bootstrap';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { dateTime, rupees, toPaise, titleCase } from '../../lib/fmt';
 import type { Invoice } from '../../domain/types';
@@ -9,6 +9,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { InvoiceStatusBadge, WorkflowStatusBadge } from '../../components/ui/StatusBadge';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { Drawer } from '../../components/ui/Drawer';
 
 const PAY_MODES = [
   { value: 'CASH', label: 'Cash' },
@@ -204,33 +205,36 @@ function AddPaymentModal({ show, onClose, invoiceId, balance }: { show: boolean;
   });
 
   return (
-    <Modal show={show} onHide={onClose} centered>
-      <Modal.Header closeButton>
-        <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.1rem' }}>Add Payment</Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        {error && <Alert variant="danger" className="py-2">{error}</Alert>}
-        <div className="alert alert-light border py-2 d-flex justify-content-between">
-          <span className="text-muted">Balance due</span><strong>{rupees(balance)}</strong>
-        </div>
-        <Form.Label>Amount (₹)</Form.Label>
-        <div className="d-flex gap-2 mb-3">
-          <Form.Control type="number" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
-          <Button variant="outline-primary" style={{ whiteSpace: 'nowrap' }} onClick={() => setAmount(String(balance / 100))}>Full</Button>
-        </div>
-        <Form.Label>Mode</Form.Label>
-        <div className="mb-3">
-          <SearchableSelect value={mode} onChange={setMode} options={PAY_MODES} />
-        </div>
-        <Form.Label>Reference <span className="text-muted">(optional)</span></Form.Label>
-        <Form.Control value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR / txn id" />
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
-        <Button disabled={!amount || Number(amount) <= 0 || mutation.isPending} onClick={() => { setError(''); mutation.mutate(); }}>
-          {mutation.isPending ? 'Saving…' : 'Record Payment'}
-        </Button>
-      </Modal.Footer>
-    </Modal>
+    <Drawer
+      open={show}
+      onClose={onClose}
+      width={440}
+      icon="bi-cash-coin"
+      title="Add Payment"
+      footer={
+        <>
+          <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
+          <Button disabled={!amount || Number(amount) <= 0 || mutation.isPending} onClick={() => { setError(''); mutation.mutate(); }}>
+            {mutation.isPending ? 'Saving…' : 'Record Payment'}
+          </Button>
+        </>
+      }
+    >
+      {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+      <div className="alert alert-light border py-2 d-flex justify-content-between">
+        <span className="text-muted">Balance due</span><strong>{rupees(balance)}</strong>
+      </div>
+      <Form.Label>Amount (₹)</Form.Label>
+      <div className="d-flex gap-2 mb-3">
+        <Form.Control type="number" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+        <Button variant="outline-primary" style={{ whiteSpace: 'nowrap' }} onClick={() => setAmount(String(balance / 100))}>Full</Button>
+      </div>
+      <Form.Label>Mode</Form.Label>
+      <div className="mb-3">
+        <SearchableSelect value={mode} onChange={setMode} options={PAY_MODES} />
+      </div>
+      <Form.Label>Reference <span className="text-muted">(optional)</span></Form.Label>
+      <Form.Control value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR / txn id" />
+    </Drawer>
   );
 }

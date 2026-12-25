@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
-import { Alert, Button, Form, Modal } from 'react-bootstrap';
+import { Alert, Button, Form } from 'react-bootstrap';
+import { Drawer } from '../../components/ui/Drawer';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { titleCase } from '../../lib/fmt';
 import type { StaffUser } from '../../domain/types';
@@ -117,14 +118,21 @@ function AddStaffModal({
   });
 
   return (
-    <Modal show={show} onHide={onClose} centered>
-      <Form onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })} noValidate>
-        <Modal.Header closeButton>
-          <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.1rem' }}>Add Staff</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          {error && <Alert variant="danger" className="py-2">{error}</Alert>}
-          <div className="row g-3">
+    <Drawer
+      open={show}
+      onClose={onClose}
+      icon="bi-person-plus"
+      title="Add Staff"
+      footer={
+        <>
+          <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
+          <Button type="submit" form="staff-form" disabled={mutation.isPending}>{mutation.isPending ? 'Saving…' : 'Add Staff'}</Button>
+        </>
+      }
+    >
+      <Form id="staff-form" onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })} noValidate>
+        {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+        <div className="row g-3">
             <div className="col-12">
               <Form.Label>Full Name</Form.Label>
               <Form.Control {...register('name', { required: 'Name is required' })} isInvalid={!!formState.errors.name} />
@@ -155,13 +163,8 @@ function AddStaffModal({
               <Form.Control type="password" inputMode="numeric" {...register('pin', { required: 'PIN', pattern: { value: /^[0-9]{4,6}$/, message: '4-6 digits' } })} isInvalid={!!formState.errors.pin} />
               <Form.Control.Feedback type="invalid">{formState.errors.pin?.message}</Form.Control.Feedback>
             </div>
-          </div>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Saving…' : 'Add Staff'}</Button>
-        </Modal.Footer>
+        </div>
       </Form>
-    </Modal>
+    </Drawer>
   );
 }

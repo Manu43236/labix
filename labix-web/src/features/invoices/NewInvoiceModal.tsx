@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Modal } from 'react-bootstrap';
+import { Alert, Button, Form } from 'react-bootstrap';
 import { api, errMessage, unwrap, unwrapPaged } from '../../lib/api';
 import { rupees, toPaise, rupeesPlain } from '../../lib/fmt';
 import type { EnabledTest, Invoice, Patient } from '../../domain/types';
 import { PatientFormModal } from '../patients/PatientFormModal';
+import { Drawer } from '../../components/ui/Drawer';
 
 export function NewInvoiceModal({
   show,
@@ -88,11 +89,21 @@ export function NewInvoiceModal({
 
   return (
     <>
-      <Modal show={show} onHide={close} size="lg" centered>
-        <Modal.Header closeButton>
-          <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.15rem' }}>New Invoice</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
+      <Drawer
+        open={show}
+        onClose={close}
+        width={640}
+        icon="bi-receipt"
+        title="New Invoice"
+        footer={
+          <>
+            <Button variant="light" className="border" onClick={close}>Cancel</Button>
+            <Button disabled={!canSubmit} onClick={() => { setError(''); mutation.mutate(); }}>
+              {mutation.isPending ? 'Creating…' : `Create Invoice · ${rupeesPlain(total)}`}
+            </Button>
+          </>
+        }
+      >
           {error && <Alert variant="danger" className="py-2">{error}</Alert>}
 
           {/* Patient */}
@@ -188,14 +199,7 @@ export function NewInvoiceModal({
               <strong style={{ color: 'var(--lx-teal)', fontSize: '1.15rem' }}>{rupees(total)}</strong>
             </div>
           </div>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="light" className="border" onClick={close}>Cancel</Button>
-          <Button disabled={!canSubmit} onClick={() => { setError(''); mutation.mutate(); }}>
-            {mutation.isPending ? 'Creating…' : `Create Invoice · ${rupeesPlain(total)}`}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      </Drawer>
 
       <PatientFormModal
         show={showRegister}

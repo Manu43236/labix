@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Modal } from 'react-bootstrap';
+import { Alert, Button, Form } from 'react-bootstrap';
 import { api, errMessage, unwrap } from '../../lib/api';
 import type { Patient } from '../../domain/types';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { Drawer } from '../../components/ui/Drawer';
 
 const GENDER_OPTIONS = [
   { value: 'MALE', label: 'Male' },
@@ -100,21 +101,28 @@ export function PatientFormModal({
   });
 
   return (
-    <Modal show={show} onHide={close} centered>
-      <Form onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })} noValidate>
-        <Modal.Header closeButton>
-          <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.15rem' }}>
-            {isEdit ? 'Edit Patient' : 'Register Patient'}
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          {error && <Alert variant="danger" className="py-2">{error}</Alert>}
-          {found && !isEdit && (
-            <Alert variant="warning" className="py-2">
-              A patient with this mobile already exists — update their details on the patient page instead.
-            </Alert>
-          )}
-          <div className="row g-3">
+    <Drawer
+      open={show}
+      onClose={close}
+      icon={isEdit ? 'bi-pencil' : 'bi-person-plus'}
+      title={isEdit ? 'Edit Patient' : 'Register Patient'}
+      footer={
+        <>
+          <Button variant="light" className="border" onClick={close}>Cancel</Button>
+          <Button type="submit" form="patient-form" disabled={mutation.isPending || (!!found && !isEdit)}>
+            {mutation.isPending ? 'Saving…' : isEdit ? 'Save Changes' : 'Register'}
+          </Button>
+        </>
+      }
+    >
+      <Form id="patient-form" onSubmit={handleSubmit((v) => { setError(''); mutation.mutate(v); })} noValidate>
+        {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+        {found && !isEdit && (
+          <Alert variant="warning" className="py-2">
+            A patient with this mobile already exists — update their details on the patient page instead.
+          </Alert>
+        )}
+        <div className="row g-3">
             <div className="col-12">
               <Form.Label>Mobile Number</Form.Label>
               <Form.Control
@@ -163,15 +171,8 @@ export function PatientFormModal({
               <Form.Label>Address <span className="text-muted">(optional)</span></Form.Label>
               <Form.Control as="textarea" rows={2} {...register('address')} />
             </div>
-          </div>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="light" className="border" onClick={close}>Cancel</Button>
-          <Button type="submit" disabled={mutation.isPending || (!!found && !isEdit)}>
-            {mutation.isPending ? 'Saving…' : isEdit ? 'Save Changes' : 'Register'}
-          </Button>
-        </Modal.Footer>
+        </div>
       </Form>
-    </Modal>
+    </Drawer>
   );
 }

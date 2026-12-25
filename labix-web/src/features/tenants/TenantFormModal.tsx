@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Modal } from 'react-bootstrap';
+import { Alert, Button, Form } from 'react-bootstrap';
 import { api, errMessage, unwrap } from '../../lib/api';
 import type { Tenant } from '../../domain/types';
+import { Drawer } from '../../components/ui/Drawer';
 
 interface FormValues {
   name: string;
@@ -56,13 +57,8 @@ export function TenantFormModal({ show, onClose }: { show: boolean; onClose: () 
   // Success view: surface the auto-generated lab code so the admin can share it.
   if (createdCode) {
     return (
-      <Modal show={show} onHide={close} centered>
-        <Modal.Header closeButton>
-          <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.2rem' }}>
-            Lab created
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body className="text-center">
+      <Drawer open={show} onClose={close} width={440} icon="bi-check2-circle" title="Lab created" footer={<Button onClick={close}>Done</Button>}>
+        <div className="text-center">
           <p className="lx-page-sub mb-2">Share this lab code with the lab's staff — they use it to sign in.</p>
           <div
             className="lx-badge lx-badge-teal"
@@ -73,26 +69,31 @@ export function TenantFormModal({ show, onClose }: { show: boolean; onClose: () 
           <Form.Text className="d-block mt-2" muted>
             It also appears in the labs list and on the lab's detail page.
           </Form.Text>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button onClick={close}>Done</Button>
-        </Modal.Footer>
-      </Modal>
+        </div>
+      </Drawer>
     );
   }
 
   return (
-    <Modal show={show} onHide={close} size="lg" centered>
-      <Form onSubmit={submit} noValidate>
-        <Modal.Header closeButton>
-          <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.2rem' }}>
-            Onboard a New Lab
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+    <Drawer
+      open={show}
+      onClose={close}
+      width={720}
+      icon="bi-building-add"
+      title="Onboard a New Lab"
+      footer={
+        <>
+          <Button variant="light" onClick={close} className="border">Cancel</Button>
+          <Button type="submit" form="tenant-form" disabled={mutation.isPending}>
+            {mutation.isPending ? 'Creating…' : 'Create Lab'}
+          </Button>
+        </>
+      }
+    >
+      <Form id="tenant-form" onSubmit={submit} noValidate>
+        {error && <Alert variant="danger" className="py-2">{error}</Alert>}
 
-          <h6 style={{ fontWeight: 700, color: 'var(--lx-navy)' }}>Lab details</h6>
+        <h6 style={{ fontWeight: 700, color: 'var(--lx-navy)' }}>Lab details</h6>
           <div className="row g-3 mb-4">
             <div className="col-md-7">
               <Form.Label>Lab Name</Form.Label>
@@ -161,16 +162,7 @@ export function TenantFormModal({ show, onClose }: { show: boolean; onClose: () 
               </div>
             </div>
           </div>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="light" onClick={close} className="border">
-            Cancel
-          </Button>
-          <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Creating…' : 'Create Lab'}
-          </Button>
-        </Modal.Footer>
       </Form>
-    </Modal>
+    </Drawer>
   );
 }

@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Form, Modal } from 'react-bootstrap';
+import { Alert, Button, Form } from 'react-bootstrap';
+import { Drawer } from '../../components/ui/Drawer';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { rupees, rupeesPlain, toPaise } from '../../lib/fmt';
 import type { EnabledTest, Invoice, Patient } from '../../domain/types';
@@ -168,17 +169,23 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
   };
 
   return (
-    <Modal show={show} onHide={close} size="lg" centered scrollable fullscreen="sm-down">
-      <Modal.Header closeButton>
-        <Modal.Title as="div" className="d-flex align-items-center gap-2">
-          <span className="lx-modal-icon"><i className="bi bi-clipboard2-pulse" /></span>
-          <div>
-            <div style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.1rem', lineHeight: 1.1 }}>Came for Test</div>
-            <div className="lx-modal-sub">Register, add tests &amp; take payment — one flow</div>
-          </div>
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
+    <Drawer
+      open={show}
+      onClose={close}
+      width={680}
+      icon="bi-clipboard2-pulse"
+      title="Came for Test"
+      footer={
+        <>
+          <Button variant="light" className="border" onClick={close}>Cancel</Button>
+          <button type="button" className="btn lx-btn-cta" disabled={!canSubmit} onClick={submit}>
+            <i className="bi bi-receipt" />
+            {submitting ? 'Submitting…' : `Save & Bill · ₹${rupeesPlain(total)}`}
+          </button>
+        </>
+      }
+    >
+        <p className="lx-modal-sub mb-3">Register, add tests &amp; take payment — one flow</p>
         {/* Stepper — current & completed states derived from form state */}
         <div className="lx-stepper">
           {stepLabels.map((label, i) => {
@@ -352,14 +359,6 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
             <strong style={{ color: balanceDue > 0 ? 'var(--lx-danger)' : 'var(--lx-success)' }}>{rupees(balanceDue)}</strong>
           </div>
         </div>
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="light" className="border" onClick={close}>Cancel</Button>
-        <button type="button" className="btn lx-btn-cta" disabled={!canSubmit} onClick={submit}>
-          <i className="bi bi-receipt" />
-          {submitting ? 'Submitting…' : `Save & Bill · ₹${rupeesPlain(total)}`}
-        </button>
-      </Modal.Footer>
-    </Modal>
+    </Drawer>
   );
 }
