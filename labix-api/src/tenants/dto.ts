@@ -4,7 +4,6 @@ import {
   IsEmail,
   IsOptional,
   IsString,
-  Length,
   Matches,
   MinLength,
   ValidateNested,
@@ -30,9 +29,8 @@ export class CreateTenantDto {
   @MinLength(2)
   name!: string;
 
-  @IsString()
-  @Length(2, 20)
-  code!: string;
+  // Lab code is NOT accepted from clients — it is auto-generated server-side.
+  // The global ValidationPipe (forbidNonWhitelisted) rejects any supplied `code`.
 
   @IsOptional() @IsString() phone?: string;
   @IsOptional() @IsEmail() email?: string;

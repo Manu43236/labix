@@ -3,10 +3,10 @@ import { useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Modal } from 'react-bootstrap';
 import { api, errMessage, unwrap } from '../../lib/api';
+import type { Tenant } from '../../domain/types';
 
 interface FormValues {
   name: string;
-  code: string;
   phone?: string;
   city?: string;
   address?: string;
@@ -18,25 +18,26 @@ interface FormValues {
 export function TenantFormModal({ show, onClose }: { show: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const [error, setError] = useState('');
+  const [createdCode, setCreatedCode] = useState<string | null>(null);
   const { register, handleSubmit, reset, formState } = useForm<FormValues>();
 
   const mutation = useMutation({
     mutationFn: (v: FormValues) =>
-      unwrap(
+      unwrap<Tenant>(
+        // No `code` in the payload — the server auto-generates it.
         api.post('/tenants', {
           name: v.name,
-          code: v.code.toUpperCase(),
           phone: v.phone || undefined,
           city: v.city || undefined,
           address: v.address || undefined,
           admin: { name: v.adminName, mobile: v.adminMobile, pin: v.adminPin },
         }),
       ),
-    onSuccess: () => {
+    onSuccess: (tenant) => {
       qc.invalidateQueries({ queryKey: ['tenants'] });
       qc.invalidateQueries({ queryKey: ['platform'] });
       reset();
-      onClose();
+      setCreatedCode(tenant.code);
     },
     onError: (e) => setError(errMessage(e)),
   });
@@ -46,8 +47,42 @@ export function TenantFormModal({ show, onClose }: { show: boolean; onClose: () 
     mutation.mutate(v);
   });
 
+  const close = () => {
+    setCreatedCode(null);
+    setError('');
+    onClose();
+  };
+
+  // Success view: surface the auto-generated lab code so the admin can share it.
+  if (createdCode) {
+    return (
+      <Modal show={show} onHide={close} centered>
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.2rem' }}>
+            Lab created
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center">
+          <p className="lx-page-sub mb-2">Share this lab code with the lab's staff — they use it to sign in.</p>
+          <div
+            className="lx-badge lx-badge-teal"
+            style={{ fontSize: '1.6rem', fontWeight: 800, letterSpacing: '0.15em', padding: '0.5rem 1rem' }}
+          >
+            {createdCode}
+          </div>
+          <Form.Text className="d-block mt-2" muted>
+            It also appears in the labs list and on the lab's detail page.
+          </Form.Text>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button onClick={close}>Done</Button>
+        </Modal.Footer>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal show={show} onHide={onClose} size="lg" centered>
+    <Modal show={show} onHide={close} size="lg" centered>
       <Form onSubmit={submit} noValidate>
         <Modal.Header closeButton>
           <Modal.Title style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.2rem' }}>
@@ -70,14 +105,8 @@ export function TenantFormModal({ show, onClose }: { show: boolean; onClose: () 
             </div>
             <div className="col-md-5">
               <Form.Label>Lab Code</Form.Label>
-              <Form.Control
-                placeholder="VIZAG01"
-                style={{ textTransform: 'uppercase' }}
-                {...register('code', { required: 'Lab code is required', minLength: { value: 2, message: 'Too short' } })}
-                isInvalid={!!formState.errors.code}
-              />
-              <Form.Text muted>Staff use this to sign in.</Form.Text>
-              <Form.Control.Feedback type="invalid">{formState.errors.code?.message}</Form.Control.Feedback>
+              <Form.Control value="Auto-generated" disabled readOnly />
+              <Form.Text muted>Generated automatically on creation. Staff use it to sign in.</Form.Text>
             </div>
             <div className="col-md-5">
               <Form.Label>Phone</Form.Label>
@@ -134,7 +163,7 @@ export function TenantFormModal({ show, onClose }: { show: boolean; onClose: () 
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="light" onClick={onClose} className="border">
+          <Button variant="light" onClick={close} className="border">
             Cancel
           </Button>
           <Button type="submit" disabled={mutation.isPending}>
