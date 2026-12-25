@@ -41,9 +41,15 @@
 
   /* Spacing rhythm */
   --lx-gap: 1rem;
-  --lx-radius: 12px;
+  --lx-radius: 16px;
+  --lx-radius-md: 12px;
   --lx-radius-sm: 8px;
   --lx-radius-lg: 18px;
+
+  /* Layout grid — one scale shared by shell, topbar and page container */
+  --lx-pad: 1.5rem;       /* 24px: page container + topbar horizontal padding */
+  --lx-section-gap: 1.5rem; /* 24px: vertical rhythm between page sections */
+  --lx-grid-gutter: 1rem;   /* 16px: grid column gutters */
 
   /* Elevation */
   --lx-shadow-sm: 0 1px 2px rgba(19, 57, 91, 0.06), 0 1px 3px rgba(19, 57, 91, 0.04);
@@ -51,7 +57,11 @@
   --lx-shadow-lg: 0 12px 32px rgba(19, 57, 91, 0.14);
 
   --lx-sidebar-w: 248px;
-  --lx-topbar-h: 60px;
+  --lx-topbar-h: 64px;
+
+  /* Indigo→cyan accent tints (nav active state, chart accent) */
+  --lx-indigo-050: #eef0ff;
+  --lx-indigo-tint: rgba(79, 70, 229, 0.12);
 
   --duration-fast: 150ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);

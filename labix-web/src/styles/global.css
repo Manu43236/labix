@@ -86,27 +86,46 @@ a {
   overflow-y: auto;
 }
 .lx-sidebar-brand {
-  padding: 1rem 1.15rem;
+  height: var(--lx-topbar-h);
+  flex: none;
+  /* align the lockup with the nav links below (nav pad .75rem + link pad .85rem) */
+  padding: 0 1.6rem;
   display: flex;
   align-items: center;
   gap: 0.6rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .lx-sidebar-brand img {
-  height: 30px;
+  height: 34px;
+  width: 34px;
+  object-fit: contain;
+  display: block;
+  flex: none;
+}
+.lx-brand-word {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff;
+  line-height: 1;
 }
 .lx-nav {
-  padding: 0.75rem 0.65rem;
+  padding: 0.75rem;
   display: flex;
   flex-direction: column;
   gap: 2px;
   flex: 1;
 }
+/* 24px rhythm between nav sections; first section flush to the brand bar */
+.lx-nav-group + .lx-nav-group {
+  margin-top: 1.5rem;
+}
 .lx-nav-link {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.6rem 0.8rem;
+  gap: 12px;
+  height: 44px;
+  padding: 0 0.85rem;
   border-radius: var(--lx-radius-sm);
   color: #aebecd;
   font-weight: 500;
@@ -114,25 +133,29 @@ a {
   transition: background var(--duration-fast), color var(--duration-fast);
 }
 .lx-nav-link i {
-  font-size: 1.05rem;
-  width: 1.3rem;
+  font-size: 20px;
+  width: 20px;
+  line-height: 1;
   text-align: center;
+  flex: none;
 }
 .lx-nav-link:hover {
   background: rgba(255, 255, 255, 0.07);
   color: #fff;
 }
 .lx-nav-link.active {
-  background: var(--lx-teal);
+  /* indigo→cyan brand tint + inset left indicator (follows the radius, never clips) */
+  background: linear-gradient(90deg, rgba(79, 70, 229, 0.42), rgba(56, 178, 201, 0.16));
   color: #fff;
-  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.4);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--lx-cyan);
 }
 .lx-nav-section {
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #6f8498;
-  padding: 0.9rem 0.85rem 0.35rem;
+  padding: 0 0.85rem 0.4rem;
   font-weight: 700;
 }
 
@@ -148,14 +171,50 @@ a {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0 1.25rem;
+  padding: 0 var(--lx-pad);
   position: sticky;
   top: 0;
   z-index: 20;
 }
+.lx-topbar-title {
+  font-size: var(--lx-text-lg); /* ~17px, 16px floor */
+  font-weight: 600;
+  color: var(--lx-navy);
+  line-height: 1.1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* compact user menu: 36px avatar inside a 44px pill */
+.lx-user-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  height: 44px;
+  border-radius: 999px;
+  padding: 0 0.85rem 0 0.25rem;
+  min-height: 0;
+}
+.lx-user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lx-grad-cta);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  flex: none;
+}
 .lx-content {
-  padding: 1.5rem;
+  /* page container: aligned to topbar padding, vertical section rhythm */
+  padding: var(--lx-pad);
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-section-gap);
 }
 
 /* ---------- Page header ---------- */
@@ -185,10 +244,14 @@ a {
   background: var(--lx-surface);
   border: 1px solid var(--lx-border);
   border-radius: var(--lx-radius);
-  padding: 1.1rem 1.2rem;
+  padding: 1.25rem;
   box-shadow: var(--lx-shadow-sm);
-  position: relative;
-  overflow: hidden;
+  min-height: 112px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
   transition: transform var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-fast) var(--ease-out);
 }
@@ -196,34 +259,50 @@ a {
   transform: translateY(-2px);
   box-shadow: var(--lx-shadow);
 }
-.lx-stat::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  background: var(--lx-accent, var(--lx-teal));
+/* label row: label left, tinted 40px icon square right — baselines aligned */
+.lx-stat-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 .lx-stat-label {
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-text-xs); /* 12px */
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--lx-text-muted);
   font-weight: 700;
+  line-height: 1.3;
+  /* keep every KPI label on one line for an even row rhythm */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.lx-stat-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  color: var(--lx-accent, var(--lx-teal));
+  background: color-mix(in srgb, var(--lx-accent, var(--lx-teal)) 14%, #fff);
 }
 .lx-stat-value {
-  font-size: 1.65rem;
+  font-size: 1.6rem; /* ~26px */
   font-weight: 800;
   color: var(--lx-navy);
   letter-spacing: -0.02em;
-  margin-top: 0.3rem;
+  line-height: 1.05;
 }
-.lx-stat-icon {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  font-size: 1.5rem;
-  color: var(--lx-accent, var(--lx-teal));
-  opacity: 0.25;
+.lx-stat-caption {
+  font-size: var(--lx-text-xs); /* 12px caption */
+  color: var(--lx-text-muted);
+  font-weight: 500;
+  margin-top: 0.25rem;
 }
 
 /* ---------- Tables → cards (responsive) ---------- */
@@ -329,6 +408,37 @@ a {
 .lx-badge-info { background: #cff4fc; color: #0a7c91; }
 .lx-badge-muted { background: #eef2f4; color: #5b6b78; }
 .lx-badge-teal { background: var(--lx-teal-050); color: var(--lx-teal-700); }
+.lx-badge-indigo { background: var(--lx-indigo-050); color: var(--lx-indigo-700); }
+
+/* ---------- Chart cards ---------- */
+.lx-chart-card {
+  padding: 1.25rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+/* shared header: identical height across every chart card */
+.lx-chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 48px;
+  margin-bottom: 1rem;
+}
+.lx-chart-title {
+  font-size: var(--lx-text-lg); /* ~16-17px */
+  font-weight: 700;
+  color: var(--lx-navy);
+  margin: 0;
+  line-height: 1.2;
+}
+.lx-chart-sub {
+  font-size: var(--lx-text-sm); /* 13px */
+  color: var(--lx-text-muted);
+  margin: 0.15rem 0 0;
+  line-height: 1.2;
+}
 
 /* ---------- Forms ---------- */
 .form-label {
@@ -476,83 +586,300 @@ textarea.form-control {
   font-size: 1.1rem;
 }
 
-/* ---------- Dashboard hero / action panel ---------- */
-.lx-hero {
+/* ---------- Dashboard control panel (breadcrumb + title + actions) ---------- */
+.lx-ctrl {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.lx-ctrl-crumb {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-  background: var(--lx-surface);
-  border: 1px solid var(--lx-border);
-  border-radius: var(--lx-radius-lg);
-  box-shadow: var(--lx-shadow-sm);
-  padding: 1.35rem 1.5rem;
-  margin-bottom: 1.25rem;
-  position: relative;
-  overflow: hidden;
-}
-.lx-hero::after {
-  content: '';
-  position: absolute;
-  width: 320px;
-  height: 320px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(79, 70, 229, 0.1), transparent 70%);
-  top: -170px;
-  right: -90px;
-  pointer-events: none;
-}
-.lx-hero-text {
-  min-width: 0;
-  position: relative;
-}
-.lx-hero-eyebrow {
+  gap: 0.35rem;
   font-size: var(--lx-text-xs);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   font-weight: 700;
-  color: var(--lx-indigo-600);
-  margin: 0 0 0.2rem;
+  color: var(--lx-text-muted);
+  margin: 0 0 0.35rem;
 }
-.lx-hero-title {
-  font-size: var(--lx-text-xl);
+.lx-ctrl-crumb i {
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+.lx-ctrl-title {
+  font-size: 1.5rem; /* 24px */
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--lx-navy);
   margin: 0;
+  line-height: 1.15;
 }
-.lx-hero-sub {
+.lx-ctrl-sub {
   color: var(--lx-text-muted);
   font-size: var(--lx-text-sm);
   margin: 0.2rem 0 0;
 }
-.lx-hero-cta {
-  position: relative;
-  padding: 0.7rem 1.3rem;
-  flex: none;
-}
-.lx-hero-cta .cta-label {
+.lx-ctrl-actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.15;
+  gap: 0.6rem;
+  flex-wrap: wrap;
 }
-.lx-hero-cta .cta-label small {
-  font-weight: 500;
-  font-size: 0.7rem;
-  opacity: 0.85;
+/* normal-height CTA (overrides the oversized gradient block) */
+.lx-ctrl-cta {
+  height: 44px;
+  padding: 0 1.15rem;
+  font-size: var(--lx-text-sm);
+  box-shadow: 0 4px 12px rgba(67, 56, 202, 0.22);
 }
 @media (max-width: 575.98px) {
-  .lx-hero {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 1.2rem 1.25rem;
-  }
-  .lx-hero-cta {
+  .lx-ctrl-actions {
     width: 100%;
-    justify-content: center;
   }
+  .lx-ctrl-cta {
+    flex: 1;
+  }
+}
+
+/* ---------- Section heading (outside cards) ---------- */
+.lx-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+.lx-sec-title {
+  font-size: var(--lx-text-lg); /* ~16px section */
+  font-weight: 700;
+  color: var(--lx-navy);
+  margin: 0;
+}
+.lx-sec-sub {
+  font-size: var(--lx-text-sm);
+  color: var(--lx-text-muted);
+  margin: 0;
+}
+
+/* ---------- Module launcher (app-tile grid) ---------- */
+.lx-launch {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--lx-grid-gutter);
+}
+.lx-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  min-height: 108px;
+  background: var(--lx-surface);
+  border: 1px solid var(--lx-border);
+  border-radius: var(--lx-radius-md);
+  box-shadow: var(--lx-shadow-sm);
+  color: inherit;
+  transition: transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out), border-color var(--duration-fast);
+}
+.lx-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--lx-shadow);
+  border-color: color-mix(in srgb, var(--lx-accent, var(--lx-teal)) 40%, var(--lx-border));
+  color: inherit;
+}
+.lx-tile:focus-visible {
+  outline: 2px solid var(--lx-accent, var(--lx-teal));
+  outline-offset: 2px;
+}
+.lx-tile-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+  flex: none;
+  color: var(--lx-accent, var(--lx-teal));
+  background: color-mix(in srgb, var(--lx-accent, var(--lx-teal)) 14%, #fff);
+}
+.lx-tile-label {
+  font-weight: 700;
+  color: var(--lx-navy);
+  font-size: var(--lx-text-base);
+  line-height: 1.1;
+}
+.lx-tile-hint {
+  font-size: var(--lx-text-xs);
+  color: var(--lx-text-muted);
+  margin-top: -0.3rem;
+}
+@media (max-width: 992px) {
+  .lx-launch { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 575.98px) {
+  .lx-launch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Pipeline kanban (status columns) ---------- */
+.lx-kanban {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--lx-grid-gutter);
+}
+.lx-kan-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  min-height: 132px;
+  background: var(--lx-surface-2);
+  border: 1px solid var(--lx-border);
+  border-radius: var(--lx-radius-md);
+}
+.lx-kan-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--lx-kan, var(--lx-border));
+}
+.lx-kan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.lx-kan-name {
+  font-size: var(--lx-text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--lx-text-muted);
+}
+.lx-kan-count {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--lx-navy);
+  line-height: 1;
+}
+.lx-kan-card {
+  background: var(--lx-surface);
+  border: 1px solid var(--lx-border);
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+  font-size: var(--lx-text-xs);
+  color: var(--lx-text);
+  font-weight: 600;
+}
+.lx-kan-empty {
+  font-size: var(--lx-text-xs);
+  color: var(--lx-text-muted);
+  opacity: 0.65;
+}
+@media (max-width: 992px) {
+  .lx-kanban {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 0.35rem;
+    scroll-snap-type: x proximity;
+  }
+  .lx-kan-col {
+    flex: 1 0 150px;
+    min-width: 150px;
+    scroll-snap-align: start;
+  }
+}
+
+/* ---------- Billing summary rows ---------- */
+.lx-sumrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--lx-border);
+}
+.lx-sumrow:last-child { border-bottom: none; }
+.lx-sumrow-l {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: var(--lx-text-sm);
+  color: var(--lx-text);
+}
+.lx-sumrow-val {
+  font-weight: 800;
+  color: var(--lx-navy);
+  font-size: var(--lx-text-lg);
+}
+
+/* ---------- Revenue 14-day bar list (truthful text amounts) ---------- */
+.lx-revlist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.lx-revrow {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.2rem 0;
+}
+.lx-revrow-date {
+  font-size: var(--lx-text-xs);
+  color: var(--lx-text-muted);
+  white-space: nowrap;
+}
+.lx-revrow-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--lx-surface-2);
+  overflow: hidden;
+}
+.lx-revrow-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--lx-grad-cta);
+  min-width: 2px;
+}
+.lx-revrow-amt {
+  font-size: var(--lx-text-xs);
+  font-weight: 700;
+  color: var(--lx-navy);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---------- Activity timeline (chatter-style) ---------- */
+.lx-timeline {
+  display: flex;
+  flex-direction: column;
+}
+.lx-tl-item {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+}
+.lx-tl-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 0.9rem;
+  color: #fff;
+  background: var(--lx-tl, var(--lx-teal));
+}
+.lx-tl-body {
+  font-size: var(--lx-text-sm);
+  line-height: 1.35;
+}
+.lx-tl-body strong { color: var(--lx-navy); }
+.lx-tl-time {
+  font-size: var(--lx-text-xs);
+  color: var(--lx-text-muted);
 }
 
 /* ---------- Stepper (Came for Test: Patient → Tests → Payment) ---------- */

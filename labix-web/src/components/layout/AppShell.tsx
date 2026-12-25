@@ -32,11 +32,12 @@ export function AppShell() {
       )}
       <aside className={`lx-sidebar ${open ? 'open' : ''}`}>
         <div className="lx-sidebar-brand">
-          <img src="/labix_logo.png" alt="LABIX" />
+          <img src="/labix_icon.png" alt="" aria-hidden="true" />
+          <span className="lx-brand-word">LABIX</span>
         </div>
         <nav className="lx-nav">
           {sections.map((section) => (
-            <div key={section}>
+            <div key={section} className="lx-nav-group">
               <div className="lx-nav-section">{section}</div>
               {items
                 .filter((i) => i.section === section)
@@ -68,37 +69,20 @@ export function AppShell() {
           </button>
           <div className="flex-grow-1">
             {user.tenantName && (
-              <span style={{ fontWeight: 700, color: 'var(--lx-navy)' }}>
+              <span className="lx-topbar-title">
                 {user.tenantName}
-                <span className="lx-badge lx-badge-teal ms-2">{user.tenantCode}</span>
+                <span className="lx-badge lx-badge-teal">{user.tenantCode}</span>
               </span>
             )}
             {user.role === 'SUPER_ADMIN' && (
-              <span style={{ fontWeight: 700, color: 'var(--lx-navy)' }}>
-                Platform Console <span className="lx-badge lx-badge-teal ms-2">Super Admin</span>
+              <span className="lx-topbar-title">
+                Platform Console <span className="lx-badge lx-badge-teal">Super Admin</span>
               </span>
             )}
           </div>
           <Dropdown align="end">
-            <Dropdown.Toggle
-              variant="light"
-              className="d-flex align-items-center gap-2 border"
-              style={{ borderRadius: 999 }}
-            >
-              <span
-                className="d-inline-flex align-items-center justify-content-center"
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: '50%',
-                  background: 'var(--lx-teal)',
-                  color: '#fff',
-                  fontWeight: 700,
-                  fontSize: 13,
-                }}
-              >
-                {initials}
-              </span>
+            <Dropdown.Toggle variant="light" className="lx-user-toggle border bg-white">
+              <span className="lx-user-avatar">{initials}</span>
               <span className="lx-hide-mobile" style={{ fontSize: 'var(--lx-text-sm)', fontWeight: 600 }}>
                 {user.name}
               </span>

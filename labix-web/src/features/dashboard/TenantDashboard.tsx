@@ -1,41 +1,74 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Link } from 'react-router-dom';
 import { api, unwrap } from '../../lib/api';
 import { rupees } from '../../lib/fmt';
-import type { Dashboard } from '../../domain/types';
+import type { Dashboard, InvoiceStatus, Role, WorkflowStatus } from '../../domain/types';
 import { useAuth } from '../../auth/AuthContext';
+import { navForRole } from '../../components/layout/nav';
 import { StatCard } from '../../components/ui/StatCard';
 import { Loader } from '../../components/ui/Loader';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { CameForTestModal } from '../invoices/CameForTestModal';
 
-const BILLING_ROLES = ['ADMIN', 'MANAGER', 'RECEPTIONIST'];
+const BILLING_ROLES: Role[] = ['ADMIN', 'MANAGER', 'RECEPTIONIST'];
 
-const PIPELINE_ORDER = ['PENDING', 'COLLECTED', 'RECEIVED', 'IN_PROGRESS', 'RESULTED', 'VERIFIED'] as const;
-const PIPELINE_COLORS: Record<string, string> = {
-  PENDING: '#94a3b8',
-  COLLECTED: '#38b2c9',
-  RECEIVED: '#38b2c9',
-  IN_PROGRESS: '#d08700',
-  RESULTED: '#0f766e',
-  VERIFIED: '#16a34a',
-};
+// Workflow stages as kanban columns — short labels, no rotation, no overlap.
+const PIPELINE: Array<{ key: WorkflowStatus; label: string; color: string }> = [
+  { key: 'PENDING', label: 'Pending', color: '#94a3b8' },
+  { key: 'COLLECTED', label: 'Collected', color: '#38b2c9' },
+  { key: 'RECEIVED', label: 'Received', color: '#0ea5b7' },
+  { key: 'IN_PROGRESS', label: 'In Progress', color: '#d08700' },
+  { key: 'RESULTED', label: 'Resulted', color: '#0f766e' },
+  { key: 'VERIFIED', label: 'Verified', color: '#16a34a' },
+];
+
+const INVOICE_STATUS: Array<{ key: InvoiceStatus; label: string; badge: string }> = [
+  { key: 'PAID', label: 'Paid', badge: 'lx-badge-success' },
+  { key: 'PARTIAL', label: 'Partial', badge: 'lx-badge-info' },
+  { key: 'UNPAID', label: 'Unpaid', badge: 'lx-badge-warning' },
+  { key: 'CANCELLED', label: 'Cancelled', badge: 'lx-badge-muted' },
+];
+
+// App-launcher tiles. Only those whose route the role can reach are shown.
+type Tile = { to: string; label: string; icon: string; accent: string; hint: (d: Dashboard) => string };
+const TILES: Tile[] = [
+  { to: '/patients', label: 'Patients', icon: 'bi-people', accent: 'var(--lx-cyan)', hint: (d) => `${d.kpis.patients} registered` },
+  { to: '/invoices', label: 'Invoices', icon: 'bi-receipt', accent: 'var(--lx-indigo)', hint: (d) => `${d.kpis.invoices} total` },
+  { to: '/collection', label: 'Collection', icon: 'bi-droplet-half', accent: 'var(--lx-teal)', hint: (d) => `${d.pipeline.PENDING} to collect` },
+  { to: '/results', label: 'Results', icon: 'bi-clipboard-pulse', accent: 'var(--lx-warning)', hint: (d) => `${d.pipeline.RECEIVED + d.pipeline.IN_PROGRESS} in progress` },
+  { to: '/verify', label: 'Verification', icon: 'bi-patch-check', accent: 'var(--lx-success)', hint: (d) => `${d.pipeline.RESULTED} to verify` },
+  { to: '/reports', label: 'Reports', icon: 'bi-file-earmark-medical', accent: 'var(--lx-navy)', hint: () => 'View & print' },
+  { to: '/catalog', label: 'Catalog', icon: 'bi-list-check', accent: 'var(--lx-teal)', hint: () => 'Manage tests' },
+  { to: '/staff', label: 'Staff', icon: 'bi-person-badge', accent: 'var(--lx-cyan)', hint: () => 'Team & roles' },
+];
+
+type Activity = { icon: string; color: string; body: React.ReactNode; time: string };
+
+function buildActivity(d: Dashboard): Activity[] {
+  const items: Activity[] = [];
+  if (d.kpis.todayInvoices > 0)
+    items.push({
+      icon: 'bi-receipt',
+      color: 'var(--lx-indigo)',
+      body: <><strong>{d.kpis.todayInvoices}</strong> invoice{d.kpis.todayInvoices > 1 ? 's' : ''} registered</>,
+      time: `${rupees(d.kpis.todayCollected)} collected today`,
+    });
+  if (d.pipeline.PENDING > 0)
+    items.push({ icon: 'bi-droplet-half', color: 'var(--lx-cyan)', body: <><strong>{d.pipeline.PENDING}</strong> sample{d.pipeline.PENDING > 1 ? 's' : ''} awaiting collection</>, time: 'Collection queue' });
+  if (d.pipeline.RESULTED > 0)
+    items.push({ icon: 'bi-clipboard-pulse', color: 'var(--lx-warning)', body: <><strong>{d.pipeline.RESULTED}</strong> result{d.pipeline.RESULTED > 1 ? 's' : ''} awaiting verification</>, time: 'Pathologist review' });
+  if (d.pipeline.VERIFIED > 0)
+    items.push({ icon: 'bi-patch-check', color: 'var(--lx-success)', body: <><strong>{d.pipeline.VERIFIED}</strong> test{d.pipeline.VERIFIED > 1 ? 's' : ''} verified</>, time: 'Ready to report' });
+  if (d.invoiceStatus.UNPAID > 0)
+    items.push({ icon: 'bi-hourglass-split', color: 'var(--lx-warning)', body: <><strong>{d.invoiceStatus.UNPAID}</strong> unpaid invoice{d.invoiceStatus.UNPAID > 1 ? 's' : ''}</>, time: `${rupees(d.kpis.outstanding)} outstanding` });
+  return items;
+}
 
 export function TenantDashboard() {
   const { user } = useAuth();
   const [showCameForTest, setShowCameForTest] = useState(false);
-  const canBill = BILLING_ROLES.includes(user?.role ?? '');
+  const canBill = BILLING_ROLES.includes((user?.role ?? '') as Role);
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => unwrap<Dashboard>(api.get('/analytics/dashboard')),
@@ -43,97 +76,175 @@ export function TenantDashboard() {
 
   if (isLoading || !data) return <Loader full />;
 
-  const trend = data.revenueTrend.map((d) => ({
-    date: new Date(d.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
-    amount: d.amount / 100,
-  }));
-  const pipeline = PIPELINE_ORDER.map((k) => ({ name: k.replace('_', ' '), key: k, value: data.pipeline[k] }));
-
-  const firstName = (user?.name ?? '').split(' ')[0] || 'there';
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  const reachable = new Set(navForRole((user?.role ?? 'RECEPTIONIST') as Role).map((n) => n.to));
+  const tiles = TILES.filter((t) => reachable.has(t.to));
+
+  const pipeline = PIPELINE.map((p) => ({ ...p, value: data.pipeline[p.key] ?? 0 }));
+  const revMax = Math.max(1, ...data.revenueTrend.map((d) => d.amount));
+  const revTotal = data.revenueTrend.reduce((sum, d) => sum + d.amount, 0);
+  const activity = buildActivity(data);
 
   return (
     <>
-      <div className="lx-hero">
-        <div className="lx-hero-text">
-          <p className="lx-hero-eyebrow">{user?.tenantName ?? 'Dashboard'} · {today}</p>
-          <h1 className="lx-hero-title">Welcome back, {firstName}</h1>
-          <p className="lx-hero-sub">Here's how your lab is doing today.</p>
+      {/* Control panel */}
+      <div className="lx-ctrl">
+        <div>
+          <p className="lx-ctrl-crumb">
+            <i className="bi bi-grid-1x2" /> {user?.tenantName ?? 'LABIX'} <i className="bi bi-chevron-right" /> Dashboard
+          </p>
+          <h1 className="lx-ctrl-title">Dashboard</h1>
+          <p className="lx-ctrl-sub">{today}</p>
         </div>
         {canBill && (
-          <button type="button" className="btn lx-btn-cta lx-hero-cta" onClick={() => setShowCameForTest(true)}>
-            <i className="bi bi-clipboard2-pulse" />
-            <span className="cta-label">
-              Came for Test
-              <small>Register &amp; bill a walk-in</small>
-            </span>
-          </button>
+          <div className="lx-ctrl-actions">
+            <button type="button" className="btn lx-btn-cta lx-ctrl-cta" onClick={() => setShowCameForTest(true)}>
+              <i className="bi bi-clipboard2-pulse" /> Came for Test
+            </button>
+          </div>
         )}
       </div>
       {canBill && <CameForTestModal show={showCameForTest} onClose={() => setShowCameForTest(false)} />}
 
-      <div className="row g-3 mb-4">
+      {/* KPI row — compact, equal height, single-line labels */}
+      <div className="row g-3">
         <div className="col-6 col-lg-3">
-          <StatCard label="Collected Today" value={rupees(data.kpis.todayCollected)} icon="bi-cash-coin" accent="var(--lx-green)" />
+          <StatCard label="Collected" value={rupees(data.kpis.todayCollected)} caption="Today" icon="bi-cash-coin" accent="var(--lx-green)" />
         </div>
         <div className="col-6 col-lg-3">
-          <StatCard label="Outstanding" value={rupees(data.kpis.outstanding)} icon="bi-hourglass-split" accent="var(--lx-warning)" />
+          <StatCard label="Outstanding" value={rupees(data.kpis.outstanding)} caption="Unpaid balance" icon="bi-hourglass-split" accent="var(--lx-warning)" />
         </div>
         <div className="col-6 col-lg-3">
-          <StatCard label="Patients" value={data.kpis.patients} icon="bi-people" accent="var(--lx-cyan)" />
+          <StatCard label="Patients" value={data.kpis.patients} caption="Registered" icon="bi-people" accent="var(--lx-cyan)" />
         </div>
         <div className="col-6 col-lg-3">
-          <StatCard label="Invoices" value={data.kpis.invoices} icon="bi-receipt" accent="var(--lx-teal)" />
+          <StatCard label="Invoices" value={data.kpis.invoices} caption="All time" icon="bi-receipt" accent="var(--lx-indigo)" />
         </div>
       </div>
 
-      <div className="row g-3">
-        <div className="col-12 col-lg-7">
-          <div className="lx-card lx-card-pad h-100">
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <strong style={{ color: 'var(--lx-navy)' }}>Revenue — last 14 days</strong>
-              <span className="lx-badge lx-badge-teal">Collected {rupees(data.kpis.collected)}</span>
+      {/* Module launcher */}
+      {tiles.length > 0 && (
+        <section>
+          <div className="lx-sec-head">
+            <h2 className="lx-sec-title">Quick actions</h2>
+            <p className="lx-sec-sub">Jump into a workspace</p>
+          </div>
+          <div className="lx-launch">
+            {tiles.map((t) => (
+              <Link key={t.to} to={t.to} className="lx-tile" style={{ ['--lx-accent' as string]: t.accent } as React.CSSProperties}>
+                <span className="lx-tile-ic"><i className={`bi ${t.icon}`} /></span>
+                <span className="lx-tile-label">{t.label}</span>
+                <span className="lx-tile-hint">{t.hint(data)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Sample pipeline kanban */}
+      <div className="lx-card lx-card-pad">
+        <div className="lx-chart-head">
+          <div>
+            <h3 className="lx-chart-title">Sample pipeline</h3>
+            <p className="lx-chart-sub">Tests by workflow stage</p>
+          </div>
+          <span className="lx-badge lx-badge-muted">{pipeline.reduce((s, p) => s + p.value, 0)} tests</span>
+        </div>
+        <div className="lx-kanban">
+          {pipeline.map((p) => (
+            <div key={p.key} className="lx-kan-col">
+              <div className="lx-kan-bar" style={{ ['--lx-kan' as string]: p.color } as React.CSSProperties} />
+              <div className="lx-kan-head">
+                <span className="lx-kan-name">{p.label}</span>
+                <span className="lx-kan-count">{p.value}</span>
+              </div>
+              {p.value > 0 ? (
+                <div className="lx-kan-card">{p.value} sample{p.value > 1 ? 's' : ''}</div>
+              ) : (
+                <div className="lx-kan-empty">No samples</div>
+              )}
             </div>
-            <ResponsiveContainer width="100%" height={240}>
-              <AreaChart data={trend} margin={{ left: -18, right: 6, top: 6 }}>
-                <defs>
-                  <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0f766e" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#0f766e" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2f4" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64788a' }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64788a' }} tickLine={false} axisLine={false} width={48} />
-                <Tooltip
-                  formatter={(v: number) => [`₹${v.toLocaleString('en-IN')}`, 'Collected']}
-                  contentStyle={{ borderRadius: 10, border: '1px solid #e3e9ec', fontSize: 13 }}
-                />
-                <Area type="monotone" dataKey="amount" stroke="#0f766e" strokeWidth={2.5} fill="url(#rev)" />
-              </AreaChart>
-            </ResponsiveContainer>
+          ))}
+        </div>
+      </div>
+
+      {/* Billing + revenue */}
+      <div className="row g-3">
+        <div className="col-12 col-lg-5">
+          <div className="lx-card lx-card-pad h-100">
+            <div className="lx-chart-head">
+              <div>
+                <h3 className="lx-chart-title">Billing</h3>
+                <p className="lx-chart-sub">Invoices by payment status</p>
+              </div>
+              <span className="lx-badge lx-badge-indigo">{rupees(data.kpis.collected)} collected</span>
+            </div>
+            {INVOICE_STATUS.map((s) => (
+              <div key={s.key} className="lx-sumrow">
+                <span className="lx-sumrow-l">
+                  <span className={`lx-badge ${s.badge}`}>{s.label}</span>
+                </span>
+                <span className="lx-sumrow-val">{data.invoiceStatus[s.key] ?? 0}</span>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="col-12 col-lg-5">
+        <div className="col-12 col-lg-7">
           <div className="lx-card lx-card-pad h-100">
-            <strong style={{ color: 'var(--lx-navy)' }}>Sample Pipeline</strong>
-            <p className="lx-page-sub mb-3">Tests by workflow stage</p>
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={pipeline} margin={{ left: -18, right: 6, top: 6 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2f4" />
-                <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64788a' }} tickLine={false} axisLine={false} interval={0} angle={-18} textAnchor="end" height={48} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64788a' }} tickLine={false} axisLine={false} width={28} />
-                <Tooltip cursor={{ fill: '#f4f7f8' }} contentStyle={{ borderRadius: 10, border: '1px solid #e3e9ec', fontSize: 13 }} />
-                <Bar dataKey="value" radius={[6, 6, 0, 0]}>
-                  {pipeline.map((p) => (
-                    <Cell key={p.key} fill={PIPELINE_COLORS[p.key]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="lx-chart-head">
+              <div>
+                <h3 className="lx-chart-title">Revenue</h3>
+                <p className="lx-chart-sub">Collected over the last 14 days</p>
+              </div>
+              <span className="lx-badge lx-badge-indigo">{rupees(revTotal)}</span>
+            </div>
+            {revTotal > 0 ? (
+              <div className="lx-revlist">
+                {data.revenueTrend.map((d) => (
+                  <div key={d.date} className="lx-revrow">
+                    <span className="lx-revrow-date">
+                      {new Date(d.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                    </span>
+                    <span className="lx-revrow-track">
+                      <span className="lx-revrow-fill" style={{ width: `${(d.amount / revMax) * 100}%` }} />
+                    </span>
+                    <span className="lx-revrow-amt">{d.amount > 0 ? rupees(d.amount) : '—'}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon="bi-graph-up" title="No revenue yet" hint="Collections from the last 14 days will appear here." />
+            )}
           </div>
         </div>
+      </div>
+
+      {/* Recent activity (chatter) */}
+      <div className="lx-card lx-card-pad">
+        <div className="lx-chart-head">
+          <div>
+            <h3 className="lx-chart-title">Recent activity</h3>
+            <p className="lx-chart-sub">What needs attention</p>
+          </div>
+        </div>
+        {activity.length > 0 ? (
+          <div className="lx-timeline">
+            {activity.map((a, i) => (
+              <div key={i} className="lx-tl-item">
+                <span className="lx-tl-dot" style={{ ['--lx-tl' as string]: a.color } as React.CSSProperties}>
+                  <i className={`bi ${a.icon}`} />
+                </span>
+                <div>
+                  <div className="lx-tl-body">{a.body}</div>
+                  <div className="lx-tl-time">{a.time}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState icon="bi-inbox" title="All clear" hint="No pending samples, verifications or unpaid invoices right now." />
+        )}
       </div>
     </>
   );
