@@ -5,6 +5,13 @@ import { api, errMessage, unwrap } from '../../lib/api';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
+
+const RESULT_FLAGS = [
+  { value: 'N', label: 'Normal' },
+  { value: 'H', label: 'High' },
+  { value: 'L', label: 'Low' },
+];
 
 interface WorkItem {
   id: string;
@@ -109,11 +116,7 @@ function ResultModal({ item, onClose, onSaved }: { item: WorkItem; onClose: () =
           </div>
           <div className="col-5">
             <Form.Label>Flag</Form.Label>
-            <Form.Select value={resultFlag} onChange={(e) => setResultFlag(e.target.value)}>
-              <option value="N">Normal</option>
-              <option value="H">High</option>
-              <option value="L">Low</option>
-            </Form.Select>
+            <SearchableSelect value={resultFlag} onChange={setResultFlag} options={RESULT_FLAGS} />
           </div>
           <div className="col-12">
             <Form.Label>Note <span className="text-muted">(optional)</span></Form.Label>

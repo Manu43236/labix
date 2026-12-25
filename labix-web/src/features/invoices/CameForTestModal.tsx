@@ -5,8 +5,20 @@ import { Alert, Button, Form, Modal } from 'react-bootstrap';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { rupees, rupeesPlain, toPaise } from '../../lib/fmt';
 import type { EnabledTest, Invoice, Patient } from '../../domain/types';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
 const MOBILE_RE = /^[0-9]{10}$/;
+const GENDER_OPTIONS = [
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+  { value: 'OTHER', label: 'Other' },
+];
+const PAY_MODES = [
+  { value: 'CASH', label: 'Cash' },
+  { value: 'UPI', label: 'UPI' },
+  { value: 'CARD', label: 'Card' },
+  { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+];
 
 // One-place "Came for Test" flow: mobile lookup → test selection → payment, all in
 // a single form. Reuses the existing patient-lookup, patient-create, catalog,
@@ -232,12 +244,7 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
               </div>
               <div className="col-7">
                 <Form.Label>Gender</Form.Label>
-                <Form.Select value={gender} onChange={(e) => setGender(e.target.value)}>
-                  <option value="">Select…</option>
-                  <option value="MALE">Male</option>
-                  <option value="FEMALE">Female</option>
-                  <option value="OTHER">Other</option>
-                </Form.Select>
+                <SearchableSelect value={gender} onChange={setGender} placeholder="Select…" options={GENDER_OPTIONS} />
               </div>
               <div className="col-5">
                 <Form.Label>Age</Form.Label>
@@ -335,12 +342,9 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
           {!advanceValid && <div className="text-danger mb-1" style={{ fontSize: 'var(--lx-text-xs)' }}>Advance must be between 0 and the total.</div>}
           <div className="d-flex justify-content-between align-items-center mb-2">
             <span className="text-muted">Mode</span>
-            <Form.Select value={mode} onChange={(e) => setMode(e.target.value)} style={{ maxWidth: 160 }}>
-              <option value="CASH">Cash</option>
-              <option value="UPI">UPI</option>
-              <option value="CARD">Card</option>
-              <option value="BANK_TRANSFER">Bank Transfer</option>
-            </Form.Select>
+            <div style={{ maxWidth: 180, width: '100%' }}>
+              <SearchableSelect value={mode} onChange={setMode} options={PAY_MODES} />
+            </div>
           </div>
           <hr className="my-2" />
           <div className="d-flex justify-content-between">

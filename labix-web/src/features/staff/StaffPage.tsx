@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Alert, Button, Form, Modal } from 'react-bootstrap';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { titleCase } from '../../lib/fmt';
@@ -8,6 +8,7 @@ import type { StaffUser } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
 const ROLES = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'COLLECTOR', 'TECHNICIAN', 'PATHOLOGIST'];
 
@@ -106,7 +107,7 @@ function AddStaffModal({
   onSaved: () => void;
 }) {
   const [error, setError] = useState('');
-  const { register, handleSubmit, reset, watch, formState } = useForm<StaffForm>({ defaultValues: { role: 'RECEPTIONIST' } });
+  const { register, handleSubmit, reset, watch, control, formState } = useForm<StaffForm>({ defaultValues: { role: 'RECEPTIONIST' } });
   const role = watch('role');
 
   const mutation = useMutation({
@@ -130,11 +131,18 @@ function AddStaffModal({
             </div>
             <div className="col-12">
               <Form.Label>Role</Form.Label>
-              <Form.Select {...register('role', { required: true })}>
-                {roles.map((r) => (
-                  <option key={r} value={r}>{titleCase(r)}</option>
-                ))}
-              </Form.Select>
+              <Controller
+                control={control}
+                name="role"
+                rules={{ required: true }}
+                render={({ field }) => (
+                  <SearchableSelect
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    options={roles.map((r) => ({ value: r, label: titleCase(r) }))}
+                  />
+                )}
+              />
               <Form.Text muted>{roleHint[role]}</Form.Text>
             </div>
             <div className="col-7">

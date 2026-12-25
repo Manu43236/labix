@@ -48,7 +48,7 @@
 
   /* Layout grid — one scale shared by shell, topbar and page container */
   --lx-pad: 1.5rem;       /* 24px: page container + topbar horizontal padding */
-  --lx-section-gap: 1.5rem; /* 24px: vertical rhythm between page sections */
+  --lx-section-gap: 1.1rem; /* vertical rhythm between page sections — compact */
   --lx-grid-gutter: 1rem;   /* 16px: grid column gutters */
 
   /* Elevation */

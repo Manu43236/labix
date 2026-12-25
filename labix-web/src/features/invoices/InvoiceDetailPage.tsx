@@ -8,6 +8,14 @@ import type { Invoice } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { InvoiceStatusBadge, WorkflowStatusBadge } from '../../components/ui/StatusBadge';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
+
+const PAY_MODES = [
+  { value: 'CASH', label: 'Cash' },
+  { value: 'UPI', label: 'UPI' },
+  { value: 'CARD', label: 'Card' },
+  { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+];
 
 export function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -211,12 +219,9 @@ function AddPaymentModal({ show, onClose, invoiceId, balance }: { show: boolean;
           <Button variant="outline-primary" style={{ whiteSpace: 'nowrap' }} onClick={() => setAmount(String(balance / 100))}>Full</Button>
         </div>
         <Form.Label>Mode</Form.Label>
-        <Form.Select value={mode} onChange={(e) => setMode(e.target.value)} className="mb-3">
-          <option value="CASH">Cash</option>
-          <option value="UPI">UPI</option>
-          <option value="CARD">Card</option>
-          <option value="BANK_TRANSFER">Bank Transfer</option>
-        </Form.Select>
+        <div className="mb-3">
+          <SearchableSelect value={mode} onChange={setMode} options={PAY_MODES} />
+        </div>
         <Form.Label>Reference <span className="text-muted">(optional)</span></Form.Label>
         <Form.Control value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR / txn id" />
       </Modal.Body>

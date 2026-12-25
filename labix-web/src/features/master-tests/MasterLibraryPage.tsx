@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Modal } from 'react-bootstrap';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { rupees, toPaise } from '../../lib/fmt';
 import type { MasterTest, TestCategory } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
 const SAMPLE_TYPES = ['BLOOD', 'SERUM', 'PLASMA', 'URINE', 'STOOL', 'SWAB', 'OTHER'];
 
@@ -148,7 +149,7 @@ function TestModal({
   onSaved: () => void;
 }) {
   const [error, setError] = useState('');
-  const { register, handleSubmit, reset, formState } = useForm<TestForm>();
+  const { register, handleSubmit, reset, control, formState } = useForm<TestForm>();
 
   const mutation = useMutation({
     mutationFn: (v: TestForm) =>
@@ -193,20 +194,36 @@ function TestModal({
             </div>
             <div className="col-md-6">
               <Form.Label>Category</Form.Label>
-              <Form.Select {...register('categoryId', { required: true })} isInvalid={!!formState.errors.categoryId}>
-                <option value="">Select…</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </Form.Select>
+              <Controller
+                control={control}
+                name="categoryId"
+                rules={{ required: true }}
+                render={({ field }) => (
+                  <SearchableSelect
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    placeholder="Select…"
+                    options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                    invalid={!!formState.errors.categoryId}
+                  />
+                )}
+              />
             </div>
             <div className="col-md-6">
               <Form.Label>Sample Type</Form.Label>
-              <Form.Select {...register('sampleType', { required: true })}>
-                {sampleTypes.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </Form.Select>
+              <Controller
+                control={control}
+                name="sampleType"
+                rules={{ required: true }}
+                render={({ field }) => (
+                  <SearchableSelect
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    placeholder="Select…"
+                    options={sampleTypes.map((s) => ({ value: s, label: s }))}
+                  />
+                )}
+              />
             </div>
             <div className="col-md-3">
               <Form.Label>Unit</Form.Label>

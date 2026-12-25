@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Modal } from 'react-bootstrap';
 import { api, errMessage, unwrap } from '../../lib/api';
 import type { Patient } from '../../domain/types';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
+
+const GENDER_OPTIONS = [
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+  { value: 'OTHER', label: 'Other' },
+];
 
 interface FormValues {
   mobile: string;
@@ -31,7 +38,7 @@ export function PatientFormModal({
   const isEdit = !!editPatient;
   const [error, setError] = useState('');
   const [found, setFound] = useState<Patient | null>(null);
-  const { register, handleSubmit, reset, setValue, getValues, formState } = useForm<FormValues>();
+  const { register, handleSubmit, reset, setValue, getValues, control, formState } = useForm<FormValues>();
 
   // Prefill when editing.
   useEffect(() => {
@@ -129,12 +136,20 @@ export function PatientFormModal({
             </div>
             <div className="col-7">
               <Form.Label>Gender</Form.Label>
-              <Form.Select {...register('gender', { required: true })}>
-                <option value="">Select…</option>
-                <option value="MALE">Male</option>
-                <option value="FEMALE">Female</option>
-                <option value="OTHER">Other</option>
-              </Form.Select>
+              <Controller
+                control={control}
+                name="gender"
+                rules={{ required: true }}
+                render={({ field }) => (
+                  <SearchableSelect
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    placeholder="Select…"
+                    options={GENDER_OPTIONS}
+                    invalid={!!formState.errors.gender}
+                  />
+                )}
+              />
             </div>
             <div className="col-5">
               <Form.Label>Age</Form.Label>

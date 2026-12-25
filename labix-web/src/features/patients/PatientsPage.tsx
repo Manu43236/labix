@@ -35,15 +35,6 @@ export function PatientsPage() {
         <div className="d-flex gap-2 justify-content-end">
           <Button
             size="sm"
-            variant="light"
-            className="border"
-            title="Edit patient"
-            onClick={(e) => { e.stopPropagation(); setEditPatient(p); }}
-          >
-            <i className="bi bi-pencil" />
-          </Button>
-          <Button
-            size="sm"
             variant="outline-primary"
             title="New invoice"
             onClick={(e) => { e.stopPropagation(); navigate('/invoices', { state: { newInvoiceFor: p } }); }}
@@ -81,6 +72,7 @@ export function PatientsPage() {
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(p) => p.id}
+          onRowClick={(p) => setEditPatient(p)}
           empty={{ icon: 'bi-people', title: 'No patients found', hint: 'Register your first patient to begin.' }}
         />
       )}

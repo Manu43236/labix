@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button, Form } from 'react-bootstrap';
+import { Form } from 'react-bootstrap';
 import { api, unwrapPaged } from '../../lib/api';
 import { date } from '../../lib/fmt';
 import type { Invoice } from '../../domain/types';
@@ -25,16 +25,6 @@ export function ReportsListPage() {
     { key: 'patient', header: 'Patient', render: (i) => <>{i.patient.name}<div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.patient.mobile}</div></> },
     { key: 'date', header: 'Date', render: (i) => date(i.createdAt) },
     { key: 'status', header: 'Payment', render: (i) => <InvoiceStatusBadge status={i.status} /> },
-    {
-      key: 'action',
-      header: '',
-      hideOnCard: true,
-      render: (i) => (
-        <Button size="sm" variant="outline-primary" onClick={() => navigate(`/reports/${i.id}`)}>
-          <i className="bi bi-file-earmark-medical me-1" /> Report
-        </Button>
-      ),
-    },
   ];
 
   return (
