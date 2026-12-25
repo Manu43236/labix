@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Button } from 'react-bootstrap';
 import {
   Area,
   AreaChart,
@@ -14,9 +16,13 @@ import {
 import { api, unwrap } from '../../lib/api';
 import { rupees } from '../../lib/fmt';
 import type { Dashboard } from '../../domain/types';
+import { useAuth } from '../../auth/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import { Loader } from '../../components/ui/Loader';
+import { CameForTestModal } from '../invoices/CameForTestModal';
+
+const BILLING_ROLES = ['ADMIN', 'MANAGER', 'RECEPTIONIST'];
 
 const PIPELINE_ORDER = ['PENDING', 'COLLECTED', 'RECEIVED', 'IN_PROGRESS', 'RESULTED', 'VERIFIED'] as const;
 const PIPELINE_COLORS: Record<string, string> = {
@@ -29,6 +35,9 @@ const PIPELINE_COLORS: Record<string, string> = {
 };
 
 export function TenantDashboard() {
+  const { user } = useAuth();
+  const [showCameForTest, setShowCameForTest] = useState(false);
+  const canBill = BILLING_ROLES.includes(user?.role ?? '');
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => unwrap<Dashboard>(api.get('/analytics/dashboard')),
@@ -44,7 +53,18 @@ export function TenantDashboard() {
 
   return (
     <>
-      <PageHeader title="Dashboard" subtitle="Your lab at a glance" />
+      <PageHeader
+        title="Dashboard"
+        subtitle="Your lab at a glance"
+        actions={
+          canBill && (
+            <Button size="lg" onClick={() => setShowCameForTest(true)}>
+              <i className="bi bi-clipboard2-pulse me-2" />Came for Test
+            </Button>
+          )
+        }
+      />
+      {canBill && <CameForTestModal show={showCameForTest} onClose={() => setShowCameForTest(false)} />}
 
       <div className="row g-3 mb-4">
         <div className="col-6 col-lg-3">

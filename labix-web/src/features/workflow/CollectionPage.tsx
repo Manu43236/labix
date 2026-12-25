@@ -6,12 +6,15 @@ import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { WorkflowStatusBadge } from '../../components/ui/StatusBadge';
 
+// Matches the flat shape returned by GET /workflow/collection (also consumed by mobile).
 interface QueueItem {
   id: string;
   testName: string;
   status: 'PENDING' | 'COLLECTED';
-  invoice: { number: string; patient: { name: string; mobile: string } };
-  masterTest: { sampleType: string };
+  sampleType?: string | null;
+  invoiceNumber: string;
+  patientName: string;
+  patientMobile: string;
 }
 
 export function CollectionPage() {
@@ -28,9 +31,9 @@ export function CollectionPage() {
   });
 
   const columns: Column<QueueItem>[] = [
-    { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.invoice.patient.name}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoice.number}</div></> },
+    { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.patientName}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoiceNumber}</div></> },
     { key: 'test', header: 'Test', render: (i) => i.testName },
-    { key: 'sample', header: 'Sample', render: (i) => <span className="lx-badge lx-badge-info">{i.masterTest.sampleType}</span> },
+    { key: 'sample', header: 'Sample', render: (i) => <span className="lx-badge lx-badge-info">{i.sampleType || '—'}</span> },
     { key: 'status', header: 'Stage', render: (i) => <WorkflowStatusBadge status={i.status} /> },
     {
       key: 'action',
