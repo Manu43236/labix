@@ -1081,6 +1081,35 @@ textarea.form-control {
 .lx-tab.active .lx-tab-count{background:var(--lx-teal-050);color:var(--lx-teal-700)}
 @media (max-width:48rem){.lx-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}}
 
+/* ---------- Sample-type chips (catalog test form) ---------- */
+.lx-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.lx-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.2rem .55rem;border-radius:999px;background:var(--lx-teal-050);color:var(--lx-teal-700);font-size:var(--lx-text-xs);font-weight:600}
+.lx-chip button{border:0;background:none;color:inherit;font-size:1rem;line-height:1;cursor:pointer;padding:0}
+
+/* ---------- Collection sample cards ---------- */
+.lx-sample-list{display:flex;flex-direction:column;gap:.75rem}
+.lx-sample-card{border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);padding:.75rem}
+.lx-sample-card.collected{background:var(--lx-surface-2)}
+.lx-sample-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.6rem}
+.lx-sample-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+@media (max-width:48rem){.lx-sample-form{grid-template-columns:1fr}}
+
+/* ---------- Sample provenance (result/verify drawers) ---------- */
+.lx-sample-prov{border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);padding:.6rem .75rem;margin-bottom:1rem;background:var(--lx-surface-2)}
+.lx-sample-prov-row{display:flex;align-items:center;gap:.6rem;font-size:var(--lx-text-sm);margin-top:.35rem}
+
+/* ---------- Printable tube label / sticker ---------- */
+.lx-print-label{display:none}
+.lx-label{border:2px solid #000;border-radius:6px;padding:10px 12px;width:60mm;font-family:monospace;color:#000}
+.lx-label-name{font-weight:700;font-size:13px}
+.lx-label-serial{font-size:26px;font-weight:800;letter-spacing:2px;margin:4px 0;text-align:center}
+.lx-label-row{display:flex;justify-content:space-between;font-size:11px;gap:8px}
+@media print {
+  body.lx-printing-label .lx-drawer-body > :not(.lx-print-label){display:none!important}
+  body.lx-printing-label .lx-drawer-footer{display:none!important}
+  body.lx-printing-label .lx-print-label{display:block!important}
+}
+
 /* ---------- Shared list toolbar (search + filters) ---------- */
 .lx-list-toolbar{display:flex;align-items:center;gap:.625rem;flex-wrap:wrap;margin-bottom:.875rem}
 .lx-list-search{flex:1 1 220px;max-width:280px;min-width:0}

@@ -65,6 +65,7 @@ export interface MasterTest {
   categoryId: string;
   category?: { name: string };
   sampleType: SampleType;
+  sampleTypes?: string | null; // JSON array of required sample types
   unit?: string | null;
   refRangeLow?: number | null;
   refRangeHigh?: number | null;

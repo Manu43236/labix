@@ -13,6 +13,7 @@ export class CreateMasterTestDto {
   @IsString() @MinLength(2) name!: string;
   @IsString() categoryId!: string;
   @IsOptional() @IsEnum(SampleType) sampleType?: SampleType;
+  @IsOptional() @IsArray() @IsString({ each: true }) sampleTypes?: string[];
   @IsOptional() @IsString() unit?: string;
   @IsOptional() refRangeLow?: number;
   @IsOptional() refRangeHigh?: number;
@@ -25,6 +26,7 @@ export class UpdateMasterTestDto {
   @IsOptional() @IsString() name?: string;
   @IsOptional() @IsString() categoryId?: string;
   @IsOptional() @IsEnum(SampleType) sampleType?: SampleType;
+  @IsOptional() @IsArray() @IsString({ each: true }) sampleTypes?: string[];
   @IsOptional() @IsString() unit?: string;
   @IsOptional() refRangeLow?: number;
   @IsOptional() refRangeHigh?: number;
@@ -56,6 +58,7 @@ export class UpsertLabTestDto {
   @IsString() @MinLength(2) name!: string;
   @IsString() categoryId!: string;
   @IsEnum(SampleType) sampleType!: SampleType;
+  @IsOptional() @IsArray() @IsString({ each: true }) sampleTypes?: string[];
   @IsOptional() @IsString() unit?: string;
   @IsOptional() @IsString() method?: string;
   @IsInt() @Min(0) basePrice!: number;

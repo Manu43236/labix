@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { Drawer } from '../../components/ui/Drawer';
 import { api, errMessage, unwrap } from '../../lib/api';
+import { dateTime } from '../../lib/fmt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
@@ -14,12 +15,35 @@ const RESULT_FLAGS = [
   { value: 'L', label: 'Low' },
 ];
 
+interface SampleInfo { id: string; sampleType: string; serial: string | null; collectedAt: string | null; collectedByName?: string | null }
+
 interface WorkItem {
   id: string;
   testName: string;
   resultValue?: string | null;
   invoice: { number: string; patient: { name: string; age: number; gender: string } };
   masterTest: { unit?: string | null; refRangeLow?: number | null; refRangeHigh?: number | null; refRangeText?: string | null };
+  samples?: SampleInfo[];
+}
+
+const sampleLabel = (s: string) => s.split('_').join(' ');
+
+// Read-only sample provenance (serial + collection time) shown in result/verify
+// drawers — distinct from the result entry time.
+function SampleProvenance({ samples }: { samples?: SampleInfo[] }) {
+  if (!samples || samples.length === 0) return null;
+  return (
+    <div className="lx-sample-prov">
+      <div className="lx-detail-label">Samples</div>
+      {samples.map((s) => (
+        <div key={s.id} className="lx-sample-prov-row">
+          <span className="lx-badge lx-badge-info">{sampleLabel(s.sampleType)}</span>
+          <strong>{s.serial ?? '—'}</strong>
+          <span className="text-muted">{s.collectedAt ? dateTime(s.collectedAt) : 'not collected'}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function refText(m: WorkItem['masterTest']): string {
@@ -112,6 +136,7 @@ function ResultModal({ item, onClose, onSaved }: { item: WorkItem; onClose: () =
         {item.invoice.patient.name} · {item.invoice.number}
         {ref && <> · Reference {ref} {unit}</>}
       </p>
+      <SampleProvenance samples={item.samples} />
       <div className="row g-3">
         <div className="col-7">
           <Form.Label>Result {unit && <span className="text-muted">({unit})</span>}</Form.Label>

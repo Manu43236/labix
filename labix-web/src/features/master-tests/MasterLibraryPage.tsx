@@ -14,6 +14,19 @@ import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 
 const SAMPLE_TYPES = ['BLOOD', 'SERUM', 'PLASMA', 'URINE', 'STOOL', 'SWAB', 'OTHER'];
 
+// Parse the stored sampleTypes JSON list, falling back to the single sampleType.
+function sampleTypesOf(t: { sampleType: string; sampleTypes?: string | null }): string {
+  if (t.sampleTypes) {
+    try {
+      const parsed = JSON.parse(t.sampleTypes);
+      if (Array.isArray(parsed) && parsed.length) return parsed.map((s) => String(s).split('_').join(' ')).join(', ');
+    } catch {
+      /* ignore */
+    }
+  }
+  return t.sampleType;
+}
+
 export function MasterLibraryPage() {
   const qc = useQueryClient();
   const [showTest, setShowTest] = useState(false);
@@ -84,7 +97,7 @@ export function MasterLibraryPage() {
         {detail && (
           <DetailGrid>
             <DetailField label="Category">{detail.category?.name ?? '—'}</DetailField>
-            <DetailField label="Sample">{detail.sampleType}</DetailField>
+            <DetailField label="Sample types">{sampleTypesOf(detail)}</DetailField>
             <DetailField label="Unit">{detail.unit || '—'}</DetailField>
             <DetailField label="Reference">{referenceText(detail)}</DetailField>
             <DetailField label="Method">{detail.method || '—'}</DetailField>

@@ -2,48 +2,93 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'react-bootstrap';
 import { api, unwrap } from '../../lib/api';
+import { dateTime } from '../../lib/fmt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { WorkflowStatusBadge } from '../../components/ui/StatusBadge';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
-// Matches the flat shape returned by GET /workflow/collection (also consumed by mobile).
+interface Sample {
+  id: string;
+  sampleType: string;
+  serial: string | null;
+  collected: boolean;
+  collectedAt: string | null;
+  condition: string | null;
+  remarks: string | null;
+  collectedByName: string | null;
+}
+
 interface QueueItem {
   id: string;
   testName: string;
   status: 'PENDING' | 'COLLECTED';
   sampleType?: string | null;
   invoiceNumber: string;
+  invoiceCreatedAt?: string;
   patientName: string;
   patientMobile: string;
+  samplesTotal: number;
+  samplesCollected: number;
+  movedToResultEntry?: boolean;
+  samples: Sample[];
 }
+
+const CONDITIONS = ['Good', 'Haemolysed', 'Clotted', 'Insufficient', 'Lipaemic', 'Icteric', 'Rejected'].map((c) => ({ value: c, label: c }));
+const sampleLabel = (s: string) => s.split('_').join(' ');
+const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
 export function CollectionPage() {
   const qc = useQueryClient();
   const [detail, setDetail] = useState<QueueItem | null>(null);
+  const [inputs, setInputs] = useState<Record<string, { at: string; condition: string; remarks: string }>>({});
+  const [labelSample, setLabelSample] = useState<Sample | null>(null);
+
   const { data, isLoading } = useQuery({
     queryKey: ['collection'],
     queryFn: () => unwrap<QueueItem[]>(api.get('/workflow/collection')),
   });
 
-  const act = useMutation({
-    mutationFn: ({ itemId, action }: { itemId: string; action: 'collect' | 'receive' }) =>
-      unwrap(api.post(`/workflow/items/${itemId}/${action}`)),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['collection'] }); setDetail(null); },
+  const input = (id: string) => inputs[id] ?? { at: nowLocal(), condition: 'Good', remarks: '' };
+  const setInput = (id: string, patch: Partial<{ at: string; condition: string; remarks: string }>) =>
+    setInputs((m) => ({ ...m, [id]: { ...input(id), ...patch } }));
+
+  const collect = useMutation({
+    mutationFn: (s: Sample) => {
+      const inp = input(s.id);
+      return unwrap<QueueItem>(
+        api.post(`/workflow/samples/${s.id}/collect`, {
+          collectedAt: new Date(inp.at).toISOString(),
+          condition: inp.condition || undefined,
+          remarks: inp.remarks || undefined,
+        }),
+      );
+    },
+    onSuccess: (row) => { setDetail(row); qc.invalidateQueries({ queryKey: ['collection'] }); },
   });
+
+  const printLabel = (s: Sample) => {
+    setLabelSample(s);
+    setTimeout(() => {
+      document.body.classList.add('lx-printing-label');
+      window.print();
+      document.body.classList.remove('lx-printing-label');
+    }, 60);
+  };
 
   const columns: Column<QueueItem>[] = [
     { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.patientName}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoiceNumber}</div></> },
     { key: 'test', header: 'Test', render: (i) => i.testName },
-    { key: 'sample', header: 'Sample', render: (i) => <span className="lx-badge lx-badge-info">{i.sampleType || '—'}</span> },
+    { key: 'samples', header: 'Samples', render: (i) => <span className={`lx-badge ${i.samplesCollected >= i.samplesTotal && i.samplesTotal > 0 ? 'lx-badge-success' : 'lx-badge-info'}`}>{i.samplesCollected} / {i.samplesTotal} collected</span> },
     { key: 'status', header: 'Stage', render: (i) => <WorkflowStatusBadge status={i.status} /> },
   ];
 
   return (
     <>
-      <PageHeader title="Sample Collection" subtitle="Collect samples and receive them at the lab" />
+      <PageHeader title="Sample Collection" subtitle="Collect each required sample — partial collection is allowed" />
       {isLoading ? (
         <Loader />
       ) : (
@@ -51,7 +96,7 @@ export function CollectionPage() {
           columns={columns}
           rows={data ?? []}
           rowKey={(i) => i.id}
-          onRowClick={(i) => setDetail(i)}
+          onRowClick={(i) => { setInputs({}); setDetail(i); }}
           empty={{ icon: 'bi-droplet', title: 'Collection queue is clear', hint: 'New orders will appear here.' }}
         />
       )}
@@ -59,30 +104,90 @@ export function CollectionPage() {
       <Drawer
         open={!!detail}
         onClose={() => setDetail(null)}
+        width={620}
         icon="bi-droplet-half"
         title={detail?.testName ?? ''}
-        footer={
-          detail ? (
-            detail.status === 'PENDING' ? (
-              <Button onClick={() => act.mutate({ itemId: detail.id, action: 'collect' })} disabled={act.isPending}>
-                <i className="bi bi-droplet-half me-1" /> {act.isPending ? 'Saving…' : 'Collect Sample'}
-              </Button>
-            ) : (
-              <Button variant="outline-primary" onClick={() => act.mutate({ itemId: detail.id, action: 'receive' })} disabled={act.isPending}>
-                <i className="bi bi-box-arrow-in-down me-1" /> {act.isPending ? 'Saving…' : 'Receive at Lab'}
-              </Button>
-            )
-          ) : null
-        }
       >
         {detail && (
-          <DetailGrid>
-            <DetailField label="Patient">{detail.patientName}</DetailField>
-            <DetailField label="Mobile">{detail.patientMobile}</DetailField>
-            <DetailField label="Invoice">{detail.invoiceNumber}</DetailField>
-            <DetailField label="Sample">{detail.sampleType || '—'}</DetailField>
-            <DetailField label="Stage" span><WorkflowStatusBadge status={detail.status} /></DetailField>
-          </DetailGrid>
+          <>
+            <DetailGrid>
+              <DetailField label="Patient">{detail.patientName}</DetailField>
+              <DetailField label="Mobile">{detail.patientMobile}</DetailField>
+              <DetailField label="Invoice">{detail.invoiceNumber}</DetailField>
+              <DetailField label="Entry time">{detail.invoiceCreatedAt ? dateTime(detail.invoiceCreatedAt) : '—'}</DetailField>
+              <DetailField label="Progress" span>
+                <span className={`lx-badge ${detail.samplesCollected >= detail.samplesTotal ? 'lx-badge-success' : 'lx-badge-info'}`}>
+                  {detail.samplesCollected} of {detail.samplesTotal} samples collected
+                </span>
+                {detail.movedToResultEntry && <span className="lx-badge lx-badge-teal ms-2">Moved to Result Entry</span>}
+              </DetailField>
+            </DetailGrid>
+
+            <div className="lx-detail-section">
+              <h3 className="lx-detail-section-title">Required samples</h3>
+              <div className="lx-sample-list">
+                {detail.samples.map((s) => (
+                  <div key={s.id} className={`lx-sample-card ${s.collected ? 'collected' : ''}`}>
+                    <div className="lx-sample-head">
+                      <span className="lx-badge lx-badge-info">{sampleLabel(s.sampleType)}</span>
+                      {s.collected
+                        ? <span className="lx-badge lx-badge-success"><i className="bi bi-check-circle me-1" />Collected</span>
+                        : <span className="lx-badge lx-badge-muted">Pending</span>}
+                    </div>
+
+                    {s.collected ? (
+                      <>
+                        <DetailGrid>
+                          <DetailField label="Serial"><strong>{s.serial}</strong></DetailField>
+                          <DetailField label="Condition">{s.condition || '—'}</DetailField>
+                          <DetailField label="Collected at">{s.collectedAt ? dateTime(s.collectedAt) : '—'}</DetailField>
+                          <DetailField label="Collected by">{s.collectedByName || '—'}</DetailField>
+                          {s.remarks ? <DetailField label="Remarks" span>{s.remarks}</DetailField> : null}
+                        </DetailGrid>
+                        <div className="mt-2">
+                          <Button size="sm" variant="outline-primary" onClick={() => printLabel(s)}>
+                            <i className="bi bi-upc-scan me-1" /> Print label
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="lx-sample-form">
+                        <div className="lx-field">
+                          <label className="form-label fw-semibold">Collection date &amp; time</label>
+                          <input type="datetime-local" className="form-control form-control-sm" value={input(s.id).at} onChange={(e) => setInput(s.id, { at: e.target.value })} />
+                        </div>
+                        <div className="lx-field">
+                          <label className="form-label fw-semibold">Sample condition</label>
+                          <SearchableSelect value={input(s.id).condition} onChange={(v) => setInput(s.id, { condition: v })} options={CONDITIONS} />
+                        </div>
+                        <div className="lx-field lx-span-all">
+                          <label className="form-label fw-semibold">Remarks <span className="text-muted">(optional)</span></label>
+                          <input className="form-control form-control-sm" value={input(s.id).remarks} onChange={(e) => setInput(s.id, { remarks: e.target.value })} placeholder="e.g. second draw" />
+                        </div>
+                        <div className="lx-span-all">
+                          <Button size="sm" onClick={() => collect.mutate(s)} disabled={collect.isPending}>
+                            <i className="bi bi-droplet-half me-1" /> {collect.isPending ? 'Collecting…' : 'Collect sample'}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Print-only tube label (shown only while printing). */}
+            {labelSample && (
+              <div className="lx-print-label">
+                <div className="lx-label">
+                  <div className="lx-label-name">{detail.patientName}</div>
+                  <div className="lx-label-serial">{labelSample.serial}</div>
+                  <div className="lx-label-row"><span>{sampleLabel(labelSample.sampleType)}</span><span>{detail.testName}</span></div>
+                  <div className="lx-label-row"><span>{detail.invoiceNumber}</span><span>{labelSample.collectedAt ? dateTime(labelSample.collectedAt) : ''}</span></div>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </Drawer>
     </>

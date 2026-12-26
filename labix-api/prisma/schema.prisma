@@ -100,10 +100,11 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  invoicesCreated Invoice[]      @relation("InvoiceCreatedBy")
-  resultsEntered  InvoiceItem[]  @relation("ResultEnteredBy")
-  resultsVerified InvoiceItem[]  @relation("ResultVerifiedBy")
-  payments        Payment[]
+  invoicesCreated  Invoice[]      @relation("InvoiceCreatedBy")
+  resultsEntered   InvoiceItem[]  @relation("ResultEnteredBy")
+  resultsVerified  InvoiceItem[]  @relation("ResultVerifiedBy")
+  samplesCollected Sample[]       @relation("SampleCollectedBy")
+  payments         Payment[]
   auditLogs       AuditLog[]
   TestCategory    TestCategory[]
   MasterTest      MasterTest[]
@@ -134,7 +135,8 @@ model MasterTest {
   tenant          Tenant?      @relation(fields: [tenantId], references: [id])
   categoryId      String
   category        TestCategory @relation(fields: [categoryId], references: [id])
-  sampleType      SampleType   @default(BLOOD)
+  sampleType      SampleType   @default(BLOOD) // legacy primary sample; kept for back-compat
+  sampleTypes     String?      @db.Text // JSON array of required sample types (free text, e.g. ["BLOOD","URINE"]); source of truth for collection
   unit            String? // e.g. g/dL
   refRangeLow     Float?
   refRangeHigh    Float?
@@ -274,8 +276,32 @@ model InvoiceItem {
   verifiedBy   User?     @relation("ResultVerifiedBy", fields: [verifiedById], references: [id])
   verifiedAt   DateTime?
 
+  samples Sample[]
+
   @@index([invoiceId])
   @@index([status])
+}
+
+// One physical sample required for an invoice item. A test may need several
+// (e.g. blood + urine). Each is collected independently (partial collection)
+// and gets a unique human-readable serial at collection time.
+model Sample {
+  id            String      @id @default(uuid())
+  invoiceItemId String
+  invoiceItem   InvoiceItem @relation(fields: [invoiceItemId], references: [id], onDelete: Cascade)
+  sampleType    String // free text (BLOOD, URINE, SEMEN, SPUTUM, ...)
+  serial        String? // lab-wise daily serial, e.g. 2612-001 (assigned at collection)
+  collected     Boolean     @default(false)
+  collectedAt   DateTime?
+  collectedById String?
+  collectedBy   User?       @relation("SampleCollectedBy", fields: [collectedById], references: [id])
+  condition     String? // Good / Haemolysed / Insufficient / Rejected / ...
+  remarks       String?     @db.Text
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([invoiceItemId])
+  @@index([serial])
 }
 
 model Payment {

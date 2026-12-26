@@ -2,10 +2,15 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { WorkflowStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CollectDto, EnterResultDto } from './dto';
+import { CollectDto, CollectSampleDto, EnterResultDto } from './dto';
 
 // Collection → results → verification. Each lab item moves through:
 // PENDING → COLLECTED → RECEIVED → IN_PROGRESS → RESULTED → VERIFIED
+//
+// A test (invoice item) may require several physical samples (e.g. blood +
+// urine). Each required sample is a Sample row collected independently. An item
+// stays in Collection (PENDING) until every required sample is collected; once
+// all are collected it moves to COLLECTED and enters the Result Entry worklist.
 @Injectable()
 export class WorkflowService {
   constructor(
@@ -22,11 +27,58 @@ export class WorkflowService {
     return item;
   }
 
-  // Items awaiting collection/receiving (COLLECTOR worklist). Returns a flat,
-  // mobile-friendly shape with everything the collect screen needs.
-  async collectionQueue(tenantId: string) {
-    const rows = await this.prisma.invoiceItem.findMany({
-      where: { invoice: { tenantId }, status: { in: [WorkflowStatus.PENDING, WorkflowStatus.COLLECTED] } },
+  // Required sample types for a test: the test's sampleTypes list, else its
+  // legacy single sampleType.
+  private requiredSampleTypes(master: { sampleType: string; sampleTypes: string | null }): string[] {
+    if (master.sampleTypes) {
+      try {
+        const parsed = JSON.parse(master.sampleTypes);
+        if (Array.isArray(parsed) && parsed.length) return parsed.map((s) => String(s));
+      } catch {
+        /* fall through to legacy single */
+      }
+    }
+    return [master.sampleType];
+  }
+
+  // Materialise the pending Sample rows for an item from its test's required
+  // sample types, if they don't exist yet. Safe for existing orders.
+  private async ensureSamples(itemId: string): Promise<void> {
+    const existing = await this.prisma.sample.count({ where: { invoiceItemId: itemId } });
+    if (existing > 0) return;
+    const item = await this.prisma.invoiceItem.findUnique({
+      where: { id: itemId },
+      include: { masterTest: { select: { sampleType: true, sampleTypes: true } } },
+    });
+    if (!item) return;
+    const types = this.requiredSampleTypes(item.masterTest);
+    await this.prisma.sample.createMany({
+      data: types.map((sampleType) => ({ invoiceItemId: itemId, sampleType })),
+    });
+  }
+
+  // Lab-wise daily serial, e.g. 2612-001: DDMM of the collection date + a
+  // per-tenant daily sequence (3 digits, grows past 999). Resets each day.
+  private async nextSerial(tenantId: string, when: Date): Promise<string> {
+    const start = new Date(when.getFullYear(), when.getMonth(), when.getDate());
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    const used = await this.prisma.sample.count({
+      where: {
+        serial: { not: null },
+        collectedAt: { gte: start, lt: end },
+        invoiceItem: { invoice: { tenantId } },
+      },
+    });
+    const dd = String(when.getDate()).padStart(2, '0');
+    const mm = String(when.getMonth() + 1).padStart(2, '0');
+    return `${dd}${mm}-${String(used + 1).padStart(3, '0')}`;
+  }
+
+  // Flat row for the collection queue/drawer: everything the collect screen
+  // needs, including the per-sample breakdown.
+  private async itemRow(itemId: string) {
+    const it = await this.prisma.invoiceItem.findUnique({
+      where: { id: itemId },
       include: {
         invoice: {
           select: {
@@ -39,34 +91,128 @@ export class WorkflowService {
           },
         },
         masterTest: { select: { sampleType: true } },
+        samples: {
+          orderBy: { createdAt: 'asc' },
+          include: { collectedBy: { select: { name: true } } },
+        },
       },
-      orderBy: [{ invoice: { scheduledAt: 'asc' } }, { invoice: { createdAt: 'asc' } }],
     });
-    return rows.map((it) => ({
+    if (!it) return null;
+    const collectedCount = it.samples.filter((s) => s.collected).length;
+    return {
       id: it.id,
       testName: it.testName,
-      sampleType: it.masterTest.sampleType,
+      sampleType: it.masterTest.sampleType, // legacy single (mobile)
       status: it.status,
       barcode: it.barcode,
       collectedAt: it.collectedAt,
       invoiceNumber: it.invoice.number,
       balance: it.invoice.total - it.invoice.paid,
       scheduledAt: it.invoice.scheduledAt ?? it.invoice.createdAt,
+      invoiceCreatedAt: it.invoice.createdAt,
       patientName: it.invoice.patient.name,
       patientMobile: it.invoice.patient.mobile,
       patientAge: it.invoice.patient.age,
       patientGender: it.invoice.patient.gender,
       patientAddress: it.invoice.patient.address,
-    }));
+      samplesTotal: it.samples.length,
+      samplesCollected: collectedCount,
+      movedToResultEntry: it.status !== WorkflowStatus.PENDING,
+      samples: it.samples.map((s) => ({
+        id: s.id,
+        sampleType: s.sampleType,
+        serial: s.serial,
+        collected: s.collected,
+        collectedAt: s.collectedAt,
+        condition: s.condition,
+        remarks: s.remarks,
+        collectedByName: s.collectedBy?.name ?? null,
+      })),
+    };
   }
 
-  // Items ready for result entry (TECHNICIAN worklist).
-  resultWorklist(tenantId: string) {
+  // Items awaiting collection (COLLECTOR worklist) — those with uncollected
+  // samples. Ensures each has its sample rows materialised.
+  async collectionQueue(tenantId: string) {
+    const items = await this.prisma.invoiceItem.findMany({
+      where: { invoice: { tenantId }, status: WorkflowStatus.PENDING },
+      select: { id: true },
+      orderBy: [{ invoice: { scheduledAt: 'asc' } }, { invoice: { createdAt: 'asc' } }],
+    });
+    for (const { id } of items) await this.ensureSamples(id);
+    const rows = await Promise.all(items.map(({ id }) => this.itemRow(id)));
+    return rows.filter((r): r is NonNullable<typeof r> => r !== null);
+  }
+
+  // Collect one physical sample. Assigns a serial, records who/when/condition,
+  // and — when every required sample of the item is collected — advances the
+  // item to COLLECTED so it enters Result Entry. Idempotent per sample.
+  async collectSample(tenantId: string, sampleId: string, dto: CollectSampleDto, actorId: string) {
+    const sample = await this.prisma.sample.findFirst({
+      where: { id: sampleId, invoiceItem: { invoice: { tenantId } } },
+      include: { invoiceItem: { select: { id: true, status: true } } },
+    });
+    if (!sample) throw new NotFoundException('Sample not found');
+
+    const itemId = sample.invoiceItem.id;
+    if (!sample.collected) {
+      const when = dto.collectedAt ? new Date(dto.collectedAt) : new Date();
+      const serial = await this.nextSerial(tenantId, when);
+      await this.prisma.sample.update({
+        where: { id: sampleId },
+        data: {
+          collected: true,
+          collectedAt: when,
+          collectedById: actorId,
+          condition: dto.condition,
+          remarks: dto.remarks,
+          serial,
+        },
+      });
+      await this.audit.log({
+        userId: actorId,
+        tenantId,
+        action: 'SAMPLE_COLLECT',
+        entity: 'Sample',
+        entityId: sampleId,
+        meta: { serial, sampleType: sample.sampleType, itemId },
+      });
+    }
+
+    // Advance the item when all its samples are collected.
+    const remaining = await this.prisma.sample.count({ where: { invoiceItemId: itemId, collected: false } });
+    if (remaining === 0 && sample.invoiceItem.status === WorkflowStatus.PENDING) {
+      const last = await this.prisma.sample.findFirst({
+        where: { invoiceItemId: itemId },
+        orderBy: { collectedAt: 'desc' },
+      });
+      await this.prisma.invoiceItem.update({
+        where: { id: itemId },
+        data: {
+          status: WorkflowStatus.COLLECTED,
+          collectedAt: last?.collectedAt ?? new Date(),
+          sampleCondition: last?.condition ?? undefined,
+          barcode: last?.serial ?? undefined,
+        },
+      });
+      await this.audit.log({ userId: actorId, tenantId, action: 'WORKFLOW_COLLECTED', entity: 'InvoiceItem', entityId: itemId });
+    }
+
+    return this.itemRow(itemId);
+  }
+
+  // Items ready for result entry (TECHNICIAN worklist). Includes COLLECTED
+  // (all samples in) plus the legacy RECEIVED/IN_PROGRESS states.
+  async resultWorklist(tenantId: string) {
     return this.prisma.invoiceItem.findMany({
-      where: { invoice: { tenantId }, status: { in: [WorkflowStatus.RECEIVED, WorkflowStatus.IN_PROGRESS] } },
+      where: {
+        invoice: { tenantId },
+        status: { in: [WorkflowStatus.COLLECTED, WorkflowStatus.RECEIVED, WorkflowStatus.IN_PROGRESS] },
+      },
       include: {
-        invoice: { select: { number: true, patient: { select: { name: true, age: true, gender: true } } } },
+        invoice: { select: { number: true, createdAt: true, patient: { select: { name: true, age: true, gender: true } } } },
         masterTest: { select: { unit: true, refRangeLow: true, refRangeHigh: true, refRangeText: true } },
+        samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
       },
       orderBy: { invoice: { createdAt: 'asc' } },
     });
@@ -79,6 +225,7 @@ export class WorkflowService {
       include: {
         invoice: { select: { number: true, patient: { select: { name: true, age: true, gender: true } } } },
         enteredBy: { select: { name: true } },
+        samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
       },
       orderBy: { enteredAt: 'asc' },
     });
@@ -100,15 +247,24 @@ export class WorkflowService {
     return updated;
   }
 
-  // Collect a sample with capture metadata. Idempotent: replaying an already-
-  // collected item (e.g. from the offline queue) returns success without error,
-  // and does not clobber the first capture. Conflict-safe for retries.
+  // Legacy item-level collect (mobile / offline queue): collects ALL of the
+  // item's required samples at once. Idempotent and serial-assigning.
   async collect(tenantId: string, itemId: string, dto: CollectDto, actorId: string) {
     const item = await this.getItem(tenantId, itemId);
 
     if (item.status !== WorkflowStatus.PENDING) {
-      // Already collected/received/etc — treat as a resolved duplicate sync.
       return { ...item, idempotent: true };
+    }
+
+    await this.ensureSamples(itemId);
+    const when = dto.collectedAt ? new Date(dto.collectedAt) : new Date();
+    const pending = await this.prisma.sample.findMany({ where: { invoiceItemId: itemId, collected: false } });
+    for (const s of pending) {
+      const serial = await this.nextSerial(tenantId, when);
+      await this.prisma.sample.update({
+        where: { id: s.id },
+        data: { collected: true, collectedAt: when, collectedById: actorId, condition: dto.sampleCondition, remarks: dto.remarks, serial },
+      });
     }
 
     const updated = await this.prisma.invoiceItem.update({
@@ -120,7 +276,7 @@ export class WorkflowService {
         collectionRemarks: dto.remarks,
         gpsLat: dto.gpsLat,
         gpsLng: dto.gpsLng,
-        collectedAt: dto.collectedAt ? new Date(dto.collectedAt) : new Date(),
+        collectedAt: when,
       },
     });
     await this.audit.log({
@@ -140,9 +296,14 @@ export class WorkflowService {
 
   async enterResult(tenantId: string, itemId: string, dto: EnterResultDto, actorId: string) {
     const item = await this.getItem(tenantId, itemId);
-    const allowed: WorkflowStatus[] = [WorkflowStatus.RECEIVED, WorkflowStatus.IN_PROGRESS, WorkflowStatus.RESULTED];
+    const allowed: WorkflowStatus[] = [
+      WorkflowStatus.COLLECTED,
+      WorkflowStatus.RECEIVED,
+      WorkflowStatus.IN_PROGRESS,
+      WorkflowStatus.RESULTED,
+    ];
     if (!allowed.includes(item.status)) {
-      throw new BadRequestException('Sample must be received before entering results');
+      throw new BadRequestException('Sample must be collected before entering results');
     }
     const updated = await this.prisma.invoiceItem.update({
       where: { id: itemId },

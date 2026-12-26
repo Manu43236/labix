@@ -11,6 +11,13 @@ export class CollectDto {
   @IsOptional() @IsNumber() gpsLng?: number;
 }
 
+// Collector marks one physical sample collected (per-sample, partial-safe).
+export class CollectSampleDto {
+  @IsOptional() @IsISO8601() collectedAt?: string; // collection time, separate from invoice/entry time
+  @IsOptional() @IsString() condition?: string; // Good / Haemolysed / Insufficient / Rejected / ...
+  @IsOptional() @IsString() remarks?: string;
+}
+
 // Technician enters a result for one invoice item.
 export class EnterResultDto {
   @IsString()

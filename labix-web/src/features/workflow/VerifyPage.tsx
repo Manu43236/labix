@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'react-bootstrap';
 import { api, unwrap } from '../../lib/api';
+import { dateTime } from '../../lib/fmt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
+
+interface SampleInfo { id: string; sampleType: string; serial: string | null; collectedAt: string | null }
 
 interface VerifyItem {
   id: string;
@@ -17,7 +20,10 @@ interface VerifyItem {
   resultFlag?: string | null;
   invoice: { number: string; patient: { name: string; age: number; gender: string } };
   enteredBy?: { name: string } | null;
+  samples?: SampleInfo[];
 }
+
+const sampleLabel = (s: string) => s.split('_').join(' ');
 
 const FLAG_CLASS: Record<string, string> = { H: 'lx-badge-danger', L: 'lx-badge-warning', N: 'lx-badge-success' };
 const FLAG_LABEL: Record<string, string> = { H: 'High', L: 'Low', N: 'Normal' };
@@ -88,6 +94,17 @@ export function VerifyPage() {
             <DetailField label="Reference">{detail.refRange || '—'}</DetailField>
             <DetailField label="Flag">{detail.resultFlag ? FLAG_LABEL[detail.resultFlag] ?? detail.resultFlag : '—'}</DetailField>
             <DetailField label="Entered by">{detail.enteredBy?.name ?? '—'}</DetailField>
+            {detail.samples?.length ? (
+              <DetailField label="Samples" span>
+                {detail.samples.map((s) => (
+                  <div key={s.id} className="lx-sample-prov-row">
+                    <span className="lx-badge lx-badge-info">{sampleLabel(s.sampleType)}</span>
+                    <strong>{s.serial ?? '—'}</strong>
+                    <span className="text-muted">{s.collectedAt ? dateTime(s.collectedAt) : '—'}</span>
+                  </div>
+                ))}
+              </DetailField>
+            ) : null}
           </DetailGrid>
         )}
       </Drawer>
