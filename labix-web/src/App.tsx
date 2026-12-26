@@ -12,6 +12,7 @@ import { MasterLibraryPage } from './features/master-tests/MasterLibraryPage';
 import { CatalogPage } from './features/master-tests/CatalogPage';
 import { PatientsPage } from './features/patients/PatientsPage';
 import { InvoicesPage } from './features/invoices/InvoicesPage';
+import { VisitsPage } from './features/invoices/VisitsPage';
 import { InvoiceDetailPage } from './features/invoices/InvoiceDetailPage';
 import { LabWorkPage } from './features/workflow/LabWorkPage';
 import { ReportViewPage } from './features/reports/ReportViewPage';
@@ -63,6 +64,7 @@ export function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/patients" element={<PatientsPage />} />
+        <Route path="/visits" element={<VisitsPage />} />
         <Route path="/invoices" element={<InvoicesPage />} />
         <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
         <Route path="/lab-work" element={<LabWorkPage />} />

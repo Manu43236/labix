@@ -49,8 +49,10 @@ export function CancelDrawer({ target, onClose, onDone }: Props) {
     onError: (e) => setError(errMessage(e)),
   });
 
-  const isInvoice = target?.kind === 'invoice';
-  const title = isInvoice ? 'Cancel Invoice' : 'Cancel Test';
+  // Noun reflects what is actually being cancelled: a single test, or the whole
+  // order — which reads as "Visit" before an invoice exists, "Invoice" after.
+  const noun = target?.kind === 'item' ? 'Test' : target?.label?.startsWith('Visit') ? 'Visit' : 'Invoice';
+  const title = `Cancel ${noun}`;
 
   return (
     <Drawer
@@ -67,7 +69,7 @@ export function CancelDrawer({ target, onClose, onDone }: Props) {
             disabled={!reason || mutation.isPending}
             onClick={() => { setError(''); mutation.mutate(); }}
           >
-            {mutation.isPending ? 'Cancelling…' : isInvoice ? 'Cancel Invoice' : 'Cancel Test'}
+            {mutation.isPending ? 'Cancelling…' : `Cancel ${noun}`}
           </Button>
         </>
       }

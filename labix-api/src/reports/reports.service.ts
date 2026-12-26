@@ -49,7 +49,8 @@ export class ReportsService {
     return {
       invoice: {
         id: invoice.id,
-        number: invoice.number,
+        number: invoice.number ?? invoice.visitNumber,
+        visitNumber: invoice.visitNumber,
         date: invoice.createdAt,
         status: invoice.status,
         total: invoice.total,

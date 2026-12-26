@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Button } from 'react-bootstrap';
@@ -9,6 +9,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { ListToolbar } from '../../components/ui/ListToolbar';
+import { Pagination } from '../../components/ui/Pagination';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { PatientFormModal } from './PatientFormModal';
@@ -16,13 +17,17 @@ import { PatientFormModal } from './PatientFormModal';
 export function PatientsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [showForm, setShowForm] = useState(false);
   const [detail, setDetail] = useState<Patient | null>(null);
   const [editPatient, setEditPatient] = useState<Patient | null>(null);
 
+  useEffect(() => { setPage(1); }, [search, pageSize]);
+
   const { data, isLoading } = useQuery({
-    queryKey: ['patients', search],
-    queryFn: () => unwrapPaged<Patient>(api.get('/patients', { params: { search, limit: 50 } })),
+    queryKey: ['patients', search, page, pageSize],
+    queryFn: () => unwrapPaged<Patient>(api.get('/patients', { params: { search, page, limit: pageSize } })),
     placeholderData: keepPreviousData,
   });
 
@@ -49,13 +54,22 @@ export function PatientsPage() {
       {isLoading ? (
         <Loader />
       ) : (
-        <DataView
-          columns={columns}
-          rows={data?.items ?? []}
-          rowKey={(p) => p.id}
-          onRowClick={(p) => setDetail(p)}
-          empty={{ icon: 'bi-people', title: 'No patients found', hint: 'Register your first patient to begin.' }}
-        />
+        <>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            total={data?.total ?? 0}
+            onPage={setPage}
+            onPageSize={setPageSize}
+          />
+          <DataView
+            columns={columns}
+            rows={data?.items ?? []}
+            rowKey={(p) => p.id}
+            onRowClick={(p) => setDetail(p)}
+            empty={{ icon: 'bi-people', title: 'No patients found', hint: 'Register your first patient to begin.' }}
+          />
+        </>
       )}
 
       <Drawer
@@ -72,8 +86,8 @@ export function PatientsPage() {
         }
         footer={
           detail ? (
-            <Button onClick={() => { const p = detail; setDetail(null); navigate('/invoices', { state: { newInvoiceFor: p } }); }}>
-              <i className="bi bi-receipt me-1" /> New Invoice
+            <Button onClick={() => { const p = detail; setDetail(null); navigate('/visits', { state: { newInvoiceFor: p } }); }}>
+              <i className="bi bi-clipboard2-pulse me-1" /> New Visit
             </Button>
           ) : null
         }

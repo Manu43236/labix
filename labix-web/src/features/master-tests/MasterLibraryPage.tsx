@@ -8,6 +8,8 @@ import type { MasterTest, TestCategory } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePaged } from '../../lib/usePaged';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
@@ -41,6 +43,7 @@ export function MasterLibraryPage() {
     queryKey: ['categories'],
     queryFn: () => unwrap<TestCategory[]>(api.get('/master-tests/categories')),
   });
+  const pg = usePaged(tests ?? []);
 
   const columns: Column<MasterTest>[] = [
     {
@@ -79,13 +82,16 @@ export function MasterLibraryPage() {
       {isLoading ? (
         <Loader />
       ) : (
-        <DataView
-          columns={columns}
-          rows={tests ?? []}
-          rowKey={(t) => t.id}
-          onRowClick={(t) => setDetail(t)}
-          empty={{ icon: 'bi-journal-medical', title: 'No tests in the library yet' }}
-        />
+        <>
+          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+          <DataView
+            columns={columns}
+            rows={pg.pageItems}
+            rowKey={(t) => t.id}
+            onRowClick={(t) => setDetail(t)}
+            empty={{ icon: 'bi-journal-medical', title: 'No tests in the library yet' }}
+          />
+        </>
       )}
 
       <Drawer

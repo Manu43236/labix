@@ -24,10 +24,10 @@ export function InvoiceDetailPage() {
   return (
     <>
       <PageHeader
-        title={inv ? `Invoice ${inv.number}` : 'Invoice'}
+        title={inv ? (inv.number ? `Invoice ${inv.number}` : `Visit ${inv.visitNumber ?? ''}`) : 'Visit'}
         subtitle={inv ? `Raised ${dateTime(inv.createdAt)}${inv.createdBy ? ` · by ${inv.createdBy.name}` : ''}` : undefined}
         actions={
-          <Button variant="light" className="border" onClick={() => navigate('/invoices')}>
+          <Button variant="light" className="border" onClick={() => navigate(inv?.number ? '/invoices' : '/visits')}>
             <i className="bi bi-arrow-left me-1" /> Back
           </Button>
         }

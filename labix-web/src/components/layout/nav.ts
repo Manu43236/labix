@@ -19,6 +19,9 @@ export const NAV: NavItem[] = [
   // Tenant workspace (top-level)
   { to: '/', label: 'Dashboard', icon: 'bi-grid-1x2', roles: ALL_TENANT, section: 'Lab' },
   { to: '/patients', label: 'Patients', icon: 'bi-people', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Lab' },
+  // Visits = every order/entry (the Came-for-Test landing). An entry becomes an
+  // Invoice only once its invoice number is minted on first payment.
+  { to: '/visits', label: 'Visits', icon: 'bi-clipboard2-pulse', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Lab' },
   { to: '/invoices', label: 'Invoices', icon: 'bi-receipt', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Lab' },
   // One merged item for Collection → Result Entry → Verification → Reports.
   { to: '/lab-work', label: 'Lab Work', icon: 'bi-diagram-3', roles: ALL_TENANT, section: 'Lab' },

@@ -224,7 +224,11 @@ model Invoice {
   id          String        @id @default(uuid())
   tenantId    String
   tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  number      String // human-friendly, unique per tenant
+  // A row is a Visit from creation; it becomes an Invoice when its number is
+  // minted on the first payment. visitNumber (VIS-xxxxx) is assigned at creation
+  // and always present; number (INV-xxxxx) stays null until first payment.
+  visitNumber String? // visit/order no., assigned at creation (app always sets it)
+  number      String? // invoice no., minted on first payment (null = no invoice yet)
   scheduledAt DateTime? // optional planned collection time (home/scheduled visits)
   patientId   String
   patient     Patient       @relation(fields: [patientId], references: [id])
@@ -249,6 +253,7 @@ model Invoice {
   payments Payment[]
 
   @@unique([tenantId, number])
+  @@unique([tenantId, visitNumber])
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
 }

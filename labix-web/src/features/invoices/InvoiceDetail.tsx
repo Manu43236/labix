@@ -37,6 +37,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   const afterCancel = () => {
     qc.invalidateQueries({ queryKey: ['invoice', id] });
     qc.invalidateQueries({ queryKey: ['invoices'] });
+    qc.invalidateQueries({ queryKey: ['visits'] });
     qc.invalidateQueries({ queryKey: ['collection'] });
     qc.invalidateQueries({ queryKey: ['worklist'] });
     qc.invalidateQueries({ queryKey: ['verify-queue'] });
@@ -61,8 +62,29 @@ export function InvoiceDetail({ id }: { id: string }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const hasInvoice = !!inv.number;
+  const cancelLabel = hasInvoice ? 'Cancel Invoice' : 'Cancel Visit';
+  const cancelTargetLabel = hasInvoice ? `Invoice ${inv.number}` : `Visit ${inv.visitNumber ?? ''}`.trim();
+
   return (
     <>
+      {/* Visit vs Invoice identity: a visit always has a visit number; the
+          invoice number is minted only on first payment. */}
+      <div className="lx-card lx-card-pad mb-3 d-flex gap-4 flex-wrap align-items-center">
+        <div>
+          <div className="lx-stat-label">Visit</div>
+          <strong style={{ color: 'var(--lx-navy)' }}>{inv.visitNumber ?? '—'}</strong>
+        </div>
+        <div>
+          <div className="lx-stat-label">Invoice</div>
+          {hasInvoice ? (
+            <strong style={{ color: 'var(--lx-navy)' }}>{inv.number}</strong>
+          ) : (
+            <span className="lx-badge lx-badge-muted">Not generated · pending payment</span>
+          )}
+        </div>
+      </div>
+
       <div className="d-flex gap-2 flex-wrap mb-3">
         <Link to={`/reports/${inv.id}`} className="btn btn-sm btn-outline-primary">
           <i className="bi bi-file-earmark-medical me-1" /> Report
@@ -80,13 +102,13 @@ export function InvoiceDetail({ id }: { id: string }) {
               setCancelTarget({
                 kind: 'invoice',
                 id: inv.id,
-                label: `Invoice ${inv.number}`,
+                label: cancelTargetLabel,
                 refundPaise: inv.paid,
                 flagged: activeItems.some((it) => it.status !== 'PENDING'),
               })
             }
           >
-            <i className="bi bi-x-octagon me-1" /> Cancel Invoice
+            <i className="bi bi-x-octagon me-1" /> {cancelLabel}
           </Button>
         )}
         {mayCancel && !cancelled && hasVerified && (
@@ -268,6 +290,7 @@ function AddPaymentModal({ show, onClose, invoiceId, balance }: { show: boolean;
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['invoice', invoiceId] });
       qc.invalidateQueries({ queryKey: ['invoices'] });
+      qc.invalidateQueries({ queryKey: ['visits'] });
       setAmount(''); setReference(''); setError('');
       onClose();
     },

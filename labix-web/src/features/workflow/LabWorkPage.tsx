@@ -53,7 +53,7 @@ export function LabWorkPage() {
   const collectionQ = useQuery({ queryKey: ['collection'], queryFn: () => unwrap<unknown[]>(api.get('/workflow/collection')), enabled: can('collection') });
   const worklistQ = useQuery({ queryKey: ['worklist'], queryFn: () => unwrap<unknown[]>(api.get('/workflow/worklist')), enabled: can('results') });
   const verifyQ = useQuery({ queryKey: ['verify-queue'], queryFn: () => unwrap<unknown[]>(api.get('/workflow/verify-queue')), enabled: can('verify') });
-  const reportsQ = useQuery({ queryKey: ['report-invoices', ''], queryFn: () => unwrapPaged(api.get('/invoices', { params: { search: '', limit: 50 } })), enabled: can('reports') });
+  const reportsQ = useQuery({ queryKey: ['report-invoices', '', 1, 25], queryFn: () => unwrapPaged(api.get('/invoices', { params: { search: '', page: 1, limit: 25, invoiced: 'true' } })), enabled: can('reports') });
 
   const counts: Record<string, number | undefined> = {
     collection: collectionQ.data?.length,

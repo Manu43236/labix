@@ -6,6 +6,8 @@ import { dateTime } from '../../lib/fmt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePaged } from '../../lib/usePaged';
 import { WorkflowStatusBadge } from '../../components/ui/StatusBadge';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
@@ -30,7 +32,8 @@ interface QueueItem {
   price: number;
   status: 'PENDING' | 'COLLECTED';
   sampleType?: string | null;
-  invoiceNumber: string;
+  invoiceNumber: string | null;
+  visitNumber?: string | null;
   invoiceCreatedAt?: string;
   balance: number;
   patientName: string;
@@ -63,6 +66,7 @@ export function CollectionPage() {
     queryKey: ['collection'],
     queryFn: () => unwrap<QueueItem[]>(api.get('/workflow/collection')),
   });
+  const pg = usePaged(data ?? []);
 
   const input = (id: string) => inputs[id] ?? { at: nowLocal(), condition: 'Good', remarks: '' };
   const setInput = (id: string, patch: Partial<{ at: string; condition: string; remarks: string }>) =>
@@ -104,7 +108,7 @@ export function CollectionPage() {
   };
 
   const columns: Column<QueueItem>[] = [
-    { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.patientName}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoiceNumber}</div></> },
+    { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.patientName}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoiceNumber ?? i.visitNumber}</div></> },
     { key: 'test', header: 'Test', render: (i) => i.testName },
     { key: 'samples', header: 'Samples', render: (i) => <span className={`lx-badge ${i.samplesCollected >= i.samplesTotal && i.samplesTotal > 0 ? 'lx-badge-success' : 'lx-badge-info'}`}>{i.samplesCollected} / {i.samplesTotal} collected</span> },
     { key: 'status', header: 'Stage', render: (i) => <WorkflowStatusBadge status={i.status} /> },
@@ -116,13 +120,16 @@ export function CollectionPage() {
       {isLoading ? (
         <Loader />
       ) : (
-        <DataView
-          columns={columns}
-          rows={data ?? []}
-          rowKey={(i) => i.id}
-          onRowClick={(i) => { setInputs({}); setStaged([]); setNewType(''); setDetail(i); }}
-          empty={{ icon: 'bi-droplet', title: 'Collection queue is clear', hint: 'New orders will appear here.' }}
-        />
+        <>
+          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+          <DataView
+            columns={columns}
+            rows={pg.pageItems}
+            rowKey={(i) => i.id}
+            onRowClick={(i) => { setInputs({}); setStaged([]); setNewType(''); setDetail(i); }}
+            empty={{ icon: 'bi-droplet', title: 'Collection queue is clear', hint: 'New orders will appear here.' }}
+          />
+        </>
       )}
 
       <Drawer
@@ -158,7 +165,7 @@ export function CollectionPage() {
             <DetailGrid>
               <DetailField label="Patient">{detail.patientName}</DetailField>
               <DetailField label="Mobile">{detail.patientMobile}</DetailField>
-              <DetailField label="Invoice">{detail.invoiceNumber}</DetailField>
+              <DetailField label={detail.invoiceNumber ? 'Invoice' : 'Visit'}>{detail.invoiceNumber ?? detail.visitNumber}</DetailField>
               <DetailField label="Entry time">{detail.invoiceCreatedAt ? dateTime(detail.invoiceCreatedAt) : '—'}</DetailField>
               <DetailField label="Progress" span>
                 <span className={`lx-badge ${detail.samplesCollected >= detail.samplesTotal ? 'lx-badge-success' : 'lx-badge-info'}`}>
@@ -273,7 +280,7 @@ export function CollectionPage() {
                   <div className="lx-label-name">{detail.patientName}</div>
                   <div className="lx-label-serial">{labelSample.serial}</div>
                   <div className="lx-label-row"><span>{sampleLabel(labelSample.sampleType)}</span><span>{detail.testName}</span></div>
-                  <div className="lx-label-row"><span>{detail.invoiceNumber}</span><span>{labelSample.collectedAt ? dateTime(labelSample.collectedAt) : ''}</span></div>
+                  <div className="lx-label-row"><span>{detail.invoiceNumber ?? detail.visitNumber}</span><span>{labelSample.collectedAt ? dateTime(labelSample.collectedAt) : ''}</span></div>
                 </div>
               </div>
             )}
@@ -289,6 +296,7 @@ export function CollectionPage() {
           setDetail(null);
           qc.invalidateQueries({ queryKey: ['collection'] });
           qc.invalidateQueries({ queryKey: ['invoices'] });
+          qc.invalidateQueries({ queryKey: ['visits'] });
         }}
       />
     </>

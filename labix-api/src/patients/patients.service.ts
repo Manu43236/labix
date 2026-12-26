@@ -47,7 +47,7 @@ export class PatientsService {
       include: {
         invoices: {
           orderBy: { createdAt: 'desc' },
-          select: { id: true, number: true, total: true, paid: true, status: true, createdAt: true },
+          select: { id: true, number: true, visitNumber: true, total: true, paid: true, status: true, createdAt: true },
         },
       },
     });

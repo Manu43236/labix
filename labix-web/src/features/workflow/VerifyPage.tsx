@@ -6,8 +6,10 @@ import { dateTime } from '../../lib/fmt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { Pagination } from '../../components/ui/Pagination';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
+import { usePaged } from '../../lib/usePaged';
 
 interface SampleInfo { id: string; sampleType: string; serial: string | null; collectedAt: string | null }
 
@@ -18,7 +20,7 @@ interface VerifyItem {
   resultUnit?: string | null;
   refRange?: string | null;
   resultFlag?: string | null;
-  invoice: { number: string; patient: { name: string; age: number; gender: string } };
+  invoice: { number: string | null; visitNumber?: string | null; patient: { name: string; age: number; gender: string } };
   enteredBy?: { name: string } | null;
   samples?: SampleInfo[];
 }
@@ -44,6 +46,7 @@ export function VerifyPage() {
     queryKey: ['verify-queue'],
     queryFn: () => unwrap<VerifyItem[]>(api.get('/workflow/verify-queue')),
   });
+  const pg = usePaged(data ?? []);
 
   const verify = useMutation({
     mutationFn: (itemId: string) => unwrap(api.post(`/workflow/items/${itemId}/verify`)),
@@ -51,7 +54,7 @@ export function VerifyPage() {
   });
 
   const columns: Column<VerifyItem>[] = [
-    { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.invoice.patient.name}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoice.number}</div></> },
+    { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.invoice.patient.name}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoice.number ?? i.invoice.visitNumber}</div></> },
     { key: 'test', header: 'Test', render: (i) => i.testName },
     { key: 'result', header: 'Result', render: resultCell },
     { key: 'ref', header: 'Reference', render: (i) => i.refRange || '—' },
@@ -64,13 +67,16 @@ export function VerifyPage() {
       {isLoading ? (
         <Loader />
       ) : (
-        <DataView
-          columns={columns}
-          rows={data ?? []}
-          rowKey={(i) => i.id}
-          onRowClick={(i) => setDetail(i)}
-          empty={{ icon: 'bi-patch-check', title: 'Nothing to verify', hint: 'Entered results will appear here.' }}
-        />
+        <>
+          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+          <DataView
+            columns={columns}
+            rows={pg.pageItems}
+            rowKey={(i) => i.id}
+            onRowClick={(i) => setDetail(i)}
+            empty={{ icon: 'bi-patch-check', title: 'Nothing to verify', hint: 'Entered results will appear here.' }}
+          />
+        </>
       )}
 
       <Drawer
@@ -89,7 +95,7 @@ export function VerifyPage() {
         {detail && (
           <DetailGrid>
             <DetailField label="Patient">{detail.invoice.patient.name}</DetailField>
-            <DetailField label="Invoice">{detail.invoice.number}</DetailField>
+            <DetailField label={detail.invoice.number ? 'Invoice' : 'Visit'}>{detail.invoice.number ?? detail.invoice.visitNumber}</DetailField>
             <DetailField label="Result">{resultCell(detail)}</DetailField>
             <DetailField label="Reference">{detail.refRange || '—'}</DetailField>
             <DetailField label="Flag">{detail.resultFlag ? FLAG_LABEL[detail.resultFlag] ?? detail.resultFlag : '—'}</DetailField>

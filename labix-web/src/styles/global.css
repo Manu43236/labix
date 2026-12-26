@@ -12,6 +12,14 @@ body {
   font-size: var(--lx-text-base);
 }
 
+/* Full-height root so the app shell can own its own internal scrolling
+   (prevents the "nothing scrolls" case from relying on document scroll). */
+html,
+body,
+#root {
+  height: 100%;
+}
+
 a {
   text-decoration: none;
 }
@@ -73,7 +81,11 @@ a {
 .lx-shell {
   display: grid;
   grid-template-columns: var(--lx-sidebar-w) 1fr;
-  min-height: 100vh;
+  /* Fixed-height shell: the content region scrolls internally, not the page.
+     dvh keeps it correct under mobile browser chrome (falls back to vh). */
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 .lx-sidebar {
   background: linear-gradient(180deg, var(--lx-navy) 0%, var(--lx-navy-700) 100%);
@@ -83,6 +95,7 @@ a {
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   overflow-y: auto;
 }
 .lx-sidebar-brand {
@@ -163,6 +176,11 @@ a {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* min-height:0 lets the content child scroll instead of overflowing the shell */
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 .lx-topbar {
   height: var(--lx-topbar-h);
@@ -209,12 +227,20 @@ a {
   flex: none;
 }
 .lx-content {
-  /* page container: aligned to topbar padding, vertical section rhythm */
+  /* page container: aligned to topbar padding, vertical section rhythm.
+     This is the single scroll region for page content. */
   padding: var(--lx-pad);
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--lx-section-gap);
+}
+/* Freeze the content scroller while a drawer is open (the drawer scrolls its
+   own body). The shell owns scrolling now, so locking body alone isn't enough. */
+body.lx-drawer-open .lx-content {
+  overflow: hidden;
 }
 
 /* ---------- Page header ---------- */
@@ -1120,6 +1146,17 @@ textarea.form-control {
   .lx-list-filters{margin-left:0;width:100%}
   .lx-list-filters .lx-combo{flex:1 1 10rem;min-width:0}
 }
+
+/* ---------- Pagination (top of every list, above the table) ---------- */
+.lx-pagination{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem;color:var(--lx-text-muted);font-size:var(--lx-text-sm)}
+.lx-pagination-info strong{color:var(--lx-text)}
+.lx-pagination-ctrls{display:flex;align-items:center;gap:.5rem}
+.lx-pagination-size{display:inline-flex;align-items:center;gap:.375rem;margin:0}
+.lx-pagination-size select{height:34px;padding:0 .4rem;border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);background:#fff;color:var(--lx-text);font-size:var(--lx-text-sm);cursor:pointer}
+.lx-pagination-page{min-width:5.5rem;text-align:center}
+.lx-pagination-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);background:#fff;color:var(--lx-text);cursor:pointer;transition:background var(--duration-fast),border-color var(--duration-fast)}
+.lx-pagination-btn:hover:not(:disabled){background:var(--lx-teal-050);border-color:var(--lx-teal)}
+.lx-pagination-btn:disabled{opacity:.4;cursor:not-allowed}
 
 /* ---------- Shared drawer detail body ---------- */
 .lx-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1.25rem}

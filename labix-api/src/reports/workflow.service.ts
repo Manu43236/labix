@@ -83,6 +83,7 @@ export class WorkflowService {
         invoice: {
           select: {
             number: true,
+            visitNumber: true,
             total: true,
             paid: true,
             scheduledAt: true,
@@ -108,6 +109,7 @@ export class WorkflowService {
       barcode: it.barcode,
       collectedAt: it.collectedAt,
       invoiceNumber: it.invoice.number,
+      visitNumber: it.invoice.visitNumber,
       balance: it.invoice.total - it.invoice.paid,
       scheduledAt: it.invoice.scheduledAt ?? it.invoice.createdAt,
       invoiceCreatedAt: it.invoice.createdAt,
@@ -243,7 +245,7 @@ export class WorkflowService {
         cancelledAt: null,
       },
       include: {
-        invoice: { select: { number: true, createdAt: true, patient: { select: { name: true, age: true, gender: true } } } },
+        invoice: { select: { number: true, visitNumber: true, createdAt: true, patient: { select: { name: true, age: true, gender: true } } } },
         masterTest: { select: { unit: true, refRangeLow: true, refRangeHigh: true, refRangeText: true } },
         samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
       },
@@ -256,7 +258,7 @@ export class WorkflowService {
     return this.prisma.invoiceItem.findMany({
       where: { invoice: { tenantId }, status: WorkflowStatus.RESULTED, cancelledAt: null },
       include: {
-        invoice: { select: { number: true, patient: { select: { name: true, age: true, gender: true } } } },
+        invoice: { select: { number: true, visitNumber: true, patient: { select: { name: true, age: true, gender: true } } } },
         enteredBy: { select: { name: true } },
         samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
       },

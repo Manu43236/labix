@@ -79,6 +79,7 @@ export function NewInvoiceModal({
       ),
     onSuccess: (inv) => {
       qc.invalidateQueries({ queryKey: ['invoices'] });
+      qc.invalidateQueries({ queryKey: ['visits'] });
       onCreated(inv);
       close();
     },

@@ -154,6 +154,7 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
       }
 
       qc.invalidateQueries({ queryKey: ['invoices'] });
+      qc.invalidateQueries({ queryKey: ['visits'] });
       qc.invalidateQueries({ queryKey: ['patients'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       qc.invalidateQueries({ queryKey: ['collection'] });

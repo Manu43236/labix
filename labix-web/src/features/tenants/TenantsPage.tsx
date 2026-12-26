@@ -7,6 +7,8 @@ import type { Tenant } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePaged } from '../../lib/usePaged';
 import { Drawer } from '../../components/ui/Drawer';
 import { TenantFormModal } from './TenantFormModal';
 import { TenantDetail } from './TenantDetail';
@@ -18,6 +20,7 @@ export function TenantsPage() {
     queryKey: ['tenants'],
     queryFn: () => unwrap<Tenant[]>(api.get('/tenants')),
   });
+  const pg = usePaged(data ?? []);
 
   const columns: Column<Tenant>[] = [
     {
@@ -59,13 +62,16 @@ export function TenantsPage() {
       {isLoading ? (
         <Loader />
       ) : (
-        <DataView
-          columns={columns}
-          rows={data ?? []}
-          rowKey={(t) => t.id}
-          onRowClick={(t) => setDetail(t)}
-          empty={{ icon: 'bi-building', title: 'No labs yet', hint: 'Onboard your first lab to get started.' }}
-        />
+        <>
+          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+          <DataView
+            columns={columns}
+            rows={pg.pageItems}
+            rowKey={(t) => t.id}
+            onRowClick={(t) => setDetail(t)}
+            empty={{ icon: 'bi-building', title: 'No labs yet', hint: 'Onboard your first lab to get started.' }}
+          />
+        </>
       )}
 
       <Drawer

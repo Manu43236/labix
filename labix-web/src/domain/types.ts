@@ -113,7 +113,8 @@ export interface Patient {
 
 export interface InvoiceSummary {
   id: string;
-  number: string;
+  visitNumber: string | null;
+  number: string | null; // invoice no., null until first payment
   total: number;
   paid: number;
   status: InvoiceStatus;
@@ -149,7 +150,8 @@ export interface Payment {
 
 export interface Invoice {
   id: string;
-  number: string;
+  visitNumber: string | null; // always set by the API from creation
+  number: string | null; // invoice no., null until first payment
   patientId: string;
   patient: { id?: string; name: string; mobile: string; gender?: Gender; age?: number };
   subtotal: number;

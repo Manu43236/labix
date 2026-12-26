@@ -36,12 +36,14 @@ export class InvoicesService {
     if (discount > subtotal) throw new BadRequestException('Discount cannot exceed subtotal');
     const total = subtotal - discount;
 
-    const number = await this.nextNumber(tenantId);
+    // A new order is a Visit: assign its visit number now; the invoice number is
+    // minted later, on the first payment (see addPayment).
+    const visitNumber = await this.nextVisitNumber(tenantId);
 
     const invoice = await this.prisma.invoice.create({
       data: {
         tenantId,
-        number,
+        visitNumber,
         patientId: dto.patientId,
         createdById: actorId,
         subtotal,
@@ -56,18 +58,25 @@ export class InvoicesService {
     await this.audit.log({
       userId: actorId,
       tenantId,
-      action: 'INVOICE_CREATE',
+      action: 'VISIT_CREATE',
       entity: 'Invoice',
       entityId: invoice.id,
-      meta: { number, total },
+      meta: { visitNumber, total },
     });
     return invoice;
   }
 
-  // Per-tenant sequential number. ponytail: count+1, fine at lab scale;
+  // Per-tenant sequential numbers. ponytail: count+1, fine at lab scale;
   // swap to a per-tenant counter row if two receptionists ever collide.
-  private async nextNumber(tenantId: string): Promise<string> {
+  private async nextVisitNumber(tenantId: string): Promise<string> {
     const count = await this.prisma.invoice.count({ where: { tenantId } });
+    return `VIS-${String(count + 1).padStart(5, '0')}`;
+  }
+
+  // Invoice number is minted only once, on the first payment. Based on how many
+  // rows in this tenant already carry an invoice number (legacy rows included).
+  private async nextInvoiceNumber(tenantId: string): Promise<string> {
+    const count = await this.prisma.invoice.count({ where: { tenantId, number: { not: null } } });
     return `INV-${String(count + 1).padStart(5, '0')}`;
   }
 
@@ -79,18 +88,24 @@ export class InvoicesService {
     cancelledBy: { select: { name: true } },
   };
 
+  // `invoiced` filters to rows that actually have an invoice number (payment
+  // made, including cancelled-after-payment). The Invoices screen passes it;
+  // the Visits screen omits it to see every order.
   async findAll(
     tenantId: string,
     status: string | undefined,
     search: string | undefined,
     page: number,
     limit: number,
+    invoiced?: boolean,
   ) {
     const where: Prisma.InvoiceWhereInput = { tenantId };
     if (status) where.status = status as InvoiceStatus;
+    if (invoiced) where.number = { not: null };
     if (search) {
       where.OR = [
         { number: { contains: search } },
+        { visitNumber: { contains: search } },
         { patient: { name: { contains: search } } },
         { patient: { mobile: { contains: search } } },
       ];
@@ -126,6 +141,10 @@ export class InvoicesService {
     const fullyPaid = newPaid >= invoice.total;
     const status = fullyPaid ? InvoiceStatus.PAID : InvoiceStatus.PARTIAL;
 
+    // The invoice number is minted on the FIRST payment — this is the moment a
+    // Visit becomes an Invoice.
+    const number = invoice.number ?? (await this.nextInvoiceNumber(tenantId));
+
     // Report link token is minted only on full payment (report stays locked until then).
     const reportToken = fullyPaid && !invoice.reportToken ? randomUUID().replace(/-/g, '') : invoice.reportToken;
 
@@ -133,7 +152,7 @@ export class InvoicesService {
       this.prisma.payment.create({
         data: { invoiceId: id, amount: dto.amount, mode: dto.mode, reference: dto.reference, receivedById: actorId },
       }),
-      this.prisma.invoice.update({ where: { id }, data: { paid: newPaid, status, reportToken } }),
+      this.prisma.invoice.update({ where: { id }, data: { paid: newPaid, status, reportToken, number } }),
     ]);
 
     await this.audit.log({
@@ -142,7 +161,7 @@ export class InvoicesService {
       action: 'PAYMENT_ADD',
       entity: 'Invoice',
       entityId: id,
-      meta: { amount: dto.amount, mode: dto.mode, status },
+      meta: { amount: dto.amount, mode: dto.mode, status, number },
     });
     return this.findOne(tenantId, id);
   }
@@ -225,6 +244,7 @@ export class InvoicesService {
       entity: 'InvoiceItem',
       entityId: itemId,
       meta: {
+        visitNumber: invoice.visitNumber,
         invoiceNumber: invoice.number,
         testName: item.testName,
         reason: dto.reason,
@@ -272,7 +292,7 @@ export class InvoicesService {
         },
       }),
     ];
-    if (refund > 0) tx.push(this.refundPayment(id, refund, dto.reason, `Invoice ${invoice.number}`, actorId));
+    if (refund > 0) tx.push(this.refundPayment(id, refund, dto.reason, `Visit ${invoice.visitNumber ?? invoice.number}`, actorId));
     await this.prisma.$transaction(tx);
 
     await this.audit.log({
@@ -282,6 +302,7 @@ export class InvoicesService {
       entity: 'Invoice',
       entityId: id,
       meta: {
+        visitNumber: invoice.visitNumber,
         invoiceNumber: invoice.number,
         reason: dto.reason,
         remarks: dto.remarks ?? null,

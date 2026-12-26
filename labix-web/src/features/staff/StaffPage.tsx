@@ -9,8 +9,10 @@ import type { StaffUser } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { Pagination } from '../../components/ui/Pagination';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { usePaged } from '../../lib/usePaged';
 
 const ROLES = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'COLLECTOR', 'TECHNICIAN', 'PATHOLOGIST'];
 
@@ -33,6 +35,7 @@ export function StaffPage() {
     queryKey: ['staff'],
     queryFn: () => unwrap<StaffUser[]>(api.get('/users')),
   });
+  const pg = usePaged(data ?? []);
 
   const toggle = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) => unwrap(api.patch(`/users/${id}`, { active })),
@@ -68,7 +71,10 @@ export function StaffPage() {
       {isLoading ? (
         <Loader />
       ) : (
-        <DataView columns={columns} rows={data ?? []} rowKey={(u) => u.id} onRowClick={(u) => setDetail(u)} empty={{ icon: 'bi-person', title: 'No staff yet' }} />
+        <>
+          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+          <DataView columns={columns} rows={pg.pageItems} rowKey={(u) => u.id} onRowClick={(u) => setDetail(u)} empty={{ icon: 'bi-person', title: 'No staff yet' }} />
+        </>
       )}
 
       <Drawer

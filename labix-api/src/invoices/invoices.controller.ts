@@ -28,6 +28,7 @@ export class InvoicesController {
     @Query('search') search?: string,
     @Query('page') page = '1',
     @Query('limit') limit = '20',
+    @Query('invoiced') invoiced?: string,
   ) {
     const { items, total } = await this.invoices.findAll(
       this.tenantOf(user),
@@ -35,6 +36,7 @@ export class InvoicesController {
       search,
       Number(page),
       Number(limit),
+      invoiced === 'true',
     );
     return paginated(items, total, Number(page), Number(limit));
   }
