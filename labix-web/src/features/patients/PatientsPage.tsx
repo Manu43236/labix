@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from 'react-bootstrap';
 import { date, titleCase } from '../../lib/fmt';
 import type { Patient } from '../../domain/types';
+import { relationLabel } from '../../lib/relations';
 import { useServerPaged } from '../../lib/useServerPaged';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
@@ -24,7 +25,17 @@ export function PatientsPage() {
   const list = useServerPaged<Patient>(['patients'], '/patients', { search });
 
   const columns: Column<Patient>[] = [
-    { key: 'name', header: 'Patient', primary: true, render: (p) => <strong style={{ color: 'var(--lx-navy)' }}>{p.name}</strong> },
+    {
+      key: 'name',
+      header: 'Patient',
+      primary: true,
+      render: (p) => (
+        <>
+          <strong style={{ color: 'var(--lx-navy)' }}>{p.name}</strong>
+          <span className="lx-badge lx-badge-muted ms-2">{relationLabel(p.relation)}</span>
+        </>
+      ),
+    },
     { key: 'mobile', header: 'Mobile', render: (p) => p.mobile },
     { key: 'gender', header: 'Gender', render: (p) => titleCase(p.gender) },
     { key: 'age', header: 'Age', render: (p) => `${p.age} yrs` },
@@ -90,6 +101,7 @@ export function PatientsPage() {
         {detail && (
           <DetailGrid>
             <DetailField label="Mobile">{detail.mobile}</DetailField>
+            <DetailField label="Relation">{relationLabel(detail.relation)}</DetailField>
             <DetailField label="Gender">{titleCase(detail.gender)}</DetailField>
             <DetailField label="Age">{detail.age} yrs</DetailField>
             <DetailField label="Registered">{date(detail.createdAt)}</DetailField>

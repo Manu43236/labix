@@ -21,9 +21,10 @@ export class PatientsController {
     return this.patients.create(this.tenantOf(user), dto, user.sub);
   }
 
+  // Returns ALL patients on this mobile (family members), not just one.
   @Get('lookup')
   lookup(@Query('mobile') mobile: string, @CurrentUser() user: AuthUser) {
-    return this.patients.findByMobile(this.tenantOf(user), mobile);
+    return this.patients.findManyByMobile(this.tenantOf(user), mobile);
   }
 
   @Get()

@@ -4,6 +4,7 @@ import { Alert, Button, Form } from 'react-bootstrap';
 import { api, errMessage, unwrap, unwrapPaged } from '../../lib/api';
 import { rupees, toPaise, rupeesPlain } from '../../lib/fmt';
 import type { EnabledTest, Invoice, Patient } from '../../domain/types';
+import { relationLabel } from '../../lib/relations';
 import { PatientFormModal } from '../patients/PatientFormModal';
 import { Drawer } from '../../components/ui/Drawer';
 
@@ -137,8 +138,8 @@ export function NewInvoiceModal({
                       style={{ borderBottom: '1px solid var(--lx-border)' }}
                       onClick={() => setPatient(p)}
                     >
-                      <span><strong>{p.name}</strong> <span className="text-muted">· {p.mobile}</span></span>
-                      <span className="text-muted">{p.age} yrs</span>
+                      <span><strong>{p.name}</strong> <span className="lx-badge lx-badge-muted ms-1">{relationLabel(p.relation)}</span> <span className="text-muted">· {p.mobile}</span></span>
+                      <span className="text-muted">{p.gender?.[0]} · {p.age} yrs</span>
                     </button>
                   ))}
                 </div>

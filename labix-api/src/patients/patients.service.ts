@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreatePatientDto, UpdatePatientDto } from './dto';
+import { findLikelyDuplicate } from './dedup';
 
 @Injectable()
 export class PatientsService {
@@ -12,16 +13,31 @@ export class PatientsService {
   ) {}
 
   async create(tenantId: string, dto: CreatePatientDto, actorId: string) {
-    const dup = await this.prisma.patient.findFirst({ where: { tenantId, mobile: dto.mobile } });
-    if (dup) throw new ConflictException('A patient with this mobile already exists');
-    const patient = await this.prisma.patient.create({ data: { tenantId, ...dto } });
+    const { force, ...data } = dto;
+    // A mobile can carry several family members. Only soft-warn (not block) when
+    // the same person looks already registered: same normalised name + gender +
+    // age ±2. The client can retry with force=true to add anyway.
+    if (!force) {
+      const members = await this.prisma.patient.findMany({ where: { tenantId, mobile: dto.mobile } });
+      const dup = findLikelyDuplicate(members, dto);
+      if (dup) {
+        throw new ConflictException(
+          `A similar patient (${dup.name}, ${dup.age}/${dup.gender}) already exists on this number — use the existing record or confirm to add anyway`,
+        );
+      }
+    }
+    const patient = await this.prisma.patient.create({ data: { tenantId, ...data } });
     await this.audit.log({ userId: actorId, tenantId, action: 'PATIENT_CREATE', entity: 'Patient', entityId: patient.id });
     return patient;
   }
 
-  // Fast lookup used by the single-form flow: type a mobile, pull the patient.
-  async findByMobile(tenantId: string, mobile: string) {
-    return this.prisma.patient.findFirst({ where: { tenantId, mobile } });
+  // Lookup by mobile returns every family member on that number (tenant-scoped),
+  // newest-registered first — the single-form flow lets staff pick the person.
+  async findManyByMobile(tenantId: string, mobile: string) {
+    return this.prisma.patient.findMany({
+      where: { tenantId, mobile },
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
   async findAll(tenantId: string, search: string | undefined, page: number, limit: number) {

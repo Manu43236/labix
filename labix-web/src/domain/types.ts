@@ -99,10 +99,13 @@ export interface EnabledTest {
   price: number;
 }
 
+export type PatientRelation = 'SELF' | 'WIFE' | 'HUSBAND' | 'SON' | 'DAUGHTER' | 'FATHER' | 'MOTHER' | 'OTHER';
+
 export interface Patient {
   id: string;
   name: string;
   mobile: string;
+  relation: PatientRelation;
   gender: Gender;
   age: number;
   email?: string | null;

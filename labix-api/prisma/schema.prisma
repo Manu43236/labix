@@ -61,6 +61,19 @@ enum Gender {
   OTHER
 }
 
+// A patient's relationship to the mobile-number holder. Indian families often
+// share one phone, so several patients can live under the same number.
+enum PatientRelation {
+  SELF
+  WIFE
+  HUSBAND
+  SON
+  DAUGHTER
+  FATHER
+  MOTHER
+  OTHER
+}
+
 model Tenant {
   id        String   @id @default(uuid())
   name      String
@@ -204,7 +217,8 @@ model Patient {
   tenantId  String
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   name      String
-  mobile    String // primary key for lookup/registration
+  mobile    String // shared household numbers allowed — not unique per tenant
+  relation  PatientRelation @default(SELF) // who this patient is to the number holder
   gender    Gender
   age       Int // years (simple; DOB optional later)
   email     String?
@@ -214,7 +228,10 @@ model Patient {
 
   invoices Invoice[]
 
-  @@unique([tenantId, mobile])
+  // A mobile can carry several family members, so this is a plain index, not a
+  // unique constraint. Members are distinguished by id (name/age/gender/relation
+  // to humans).
+  @@index([tenantId, mobile])
   @@index([tenantId, name])
 }
 

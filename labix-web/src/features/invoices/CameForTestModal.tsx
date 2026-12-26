@@ -6,6 +6,8 @@ import { Drawer } from '../../components/ui/Drawer';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { rupees, rupeesPlain, toPaise } from '../../lib/fmt';
 import type { EnabledTest, Invoice, Patient } from '../../domain/types';
+import { RELATION_OPTIONS, relationLabel } from '../../lib/relations';
+import { findLikelyDuplicate } from '../../lib/patientDedup';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
 const MOBILE_RE = /^[0-9]{10}$/;
@@ -30,12 +32,18 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // 1 — Patient (mobile-first)
+  // 1 — Patient (mobile-first). A mobile can carry several family members, so
+  // lookup returns a list: staff pick a member or add a new one.
   const [mobile, setMobile] = useState('');
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
-  const [found, setFound] = useState<Patient | null>(null);
+  const [members, setMembers] = useState<Patient[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [addingNew, setAddingNew] = useState(false);
+  const [dupWarn, setDupWarn] = useState<Patient | null>(null);
+  const [forceCreate, setForceCreate] = useState(false);
   const [name, setName] = useState('');
+  const [relation, setRelation] = useState('SELF');
   const [gender, setGender] = useState('');
   const [age, setAge] = useState('');
   const [address, setAddress] = useState('');
@@ -74,7 +82,7 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
   const balanceDue = total - advancePaise;
 
   const mobileValid = MOBILE_RE.test(mobile);
-  const patientReady = !!found || (searched && !!name && !!gender && !!age);
+  const patientReady = selectedId !== null || (addingNew && !!name && !!gender && !!age);
   const advanceValid = advancePaise >= 0 && advancePaise <= total;
   const hasTests = selected.length > 0;
   const paymentReady = mobileValid && patientReady && hasTests && advanceValid;
@@ -85,10 +93,13 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
   const currentStep = stepsDone.findIndex((d) => !d);
   const stepLabels = ['Patient', 'Tests', 'Payment'];
 
+  const clearNewFields = (rel = 'SELF') => { setName(''); setRelation(rel); setGender(''); setAge(''); setAddress(''); setDupWarn(null); setForceCreate(false); };
+
   const reset = () => {
     setError('');
-    setMobile(''); setSearching(false); setSearched(false); setFound(null);
-    setName(''); setGender(''); setAge(''); setAddress('');
+    setMobile(''); setSearching(false); setSearched(false);
+    setMembers([]); setSelectedId(null); setAddingNew(false);
+    clearNewFields();
     setSelected([]); setTestSearch(''); setDiscount('0');
     setAdvance('0'); setMode('CASH');
     createdPatientId.current = null;
@@ -99,19 +110,26 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
   const onMobileChange = (v: string) => {
     setMobile(v.replace(/\D/g, '').slice(0, 10));
     setSearched(false);
-    setFound(null);
+    setMembers([]); setSelectedId(null); setAddingNew(false);
     createdPatientId.current = null;
   };
+
+  const pickMember = (id: string) => { setSelectedId(id); setAddingNew(false); setDupWarn(null); };
+  // Adding to a number that already has members → default relation to Other.
+  const startAddMember = () => { setSelectedId(null); setAddingNew(true); clearNewFields(members.length > 0 ? 'OTHER' : 'SELF'); };
 
   const search = async () => {
     if (!mobileValid) { setError('Enter a valid 10-digit mobile number'); return; }
     setError('');
     setSearching(true);
     try {
-      const p = await unwrap<Patient | null>(api.get('/patients/lookup', { params: { mobile } }));
-      setFound(p);
+      const list = await unwrap<Patient[]>(api.get('/patients/lookup', { params: { mobile } }));
+      setMembers(list);
       setSearched(true);
-      if (!p) { setName(''); setGender(''); setAge(''); setAddress(''); }
+      createdPatientId.current = null;
+      if (list.length === 0) { setSelectedId(null); setAddingNew(true); clearNewFields('SELF'); }
+      else if (list.length === 1) { setSelectedId(list[0].id); setAddingNew(false); setDupWarn(null); }
+      else { setSelectedId(null); setAddingNew(false); setDupWarn(null); } // many → staff must pick
     } catch (e) {
       setError(errMessage(e));
     } finally {
@@ -119,16 +137,22 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
     }
   };
 
-  const submit = async () => {
+  const submit = async (forceArg?: boolean) => {
     if (!canSubmit) return;
+    const doForce = forceArg ?? forceCreate;
     setError('');
+    // Soft dedup before creating a NEW member on this number.
+    if (!selectedId && !createdPatientId.current && !doForce) {
+      const dup = findLikelyDuplicate(members, { name, gender, age: Number(age) });
+      if (dup) { setDupWarn(dup); return; }
+    }
     setSubmitting(true);
     try {
-      // 1. Resolve patient: existing, already-created on a prior try, or new.
-      let patientId = found?.id ?? createdPatientId.current;
+      // 1. Resolve patient: a picked member, one created on a prior try, or new.
+      let patientId = selectedId ?? createdPatientId.current;
       if (!patientId) {
         const p = await unwrap<Patient>(
-          api.post('/patients', { mobile, name, gender, age: Number(age), address: address || undefined }),
+          api.post('/patients', { mobile, name, relation, gender, age: Number(age), address: address || undefined, force: doForce }),
         );
         patientId = p.id;
         createdPatientId.current = p.id;
@@ -179,7 +203,7 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
       footer={
         <>
           <Button variant="light" className="border" onClick={close}>Cancel</Button>
-          <button type="button" className="btn lx-btn-cta" disabled={!canSubmit} onClick={submit}>
+          <button type="button" className="btn lx-btn-cta" disabled={!canSubmit} onClick={() => submit()}>
             <i className="bi bi-receipt" />
             {submitting ? 'Submitting…' : `Save & Bill · ₹${rupeesPlain(total)}`}
           </button>
@@ -230,25 +254,64 @@ export function CameForTestModal({ show, onClose }: { show: boolean; onClose: ()
           </Button>
         </div>
 
-        {found && (
-          <div className="lx-card lx-card-pad mb-3" style={{ borderLeft: '3px solid var(--lx-success)' }}>
-            <div className="lx-stat-label"><i className="bi bi-check-circle-fill text-success me-1" />Existing patient</div>
-            <strong>{found.name}</strong>
-            <div className="text-muted" style={{ fontSize: 'var(--lx-text-sm)' }}>
-              {found.mobile} · {found.gender} · {found.age} yrs
+        {searched && members.length > 0 && (
+          <div className="lx-card lx-card-pad mb-3">
+            <div className="lx-stat-label mb-2">
+              <i className="bi bi-people me-1" />{members.length} on this number — pick the patient
             </div>
+            <div className="d-flex flex-column gap-2">
+              {members.map((mm) => {
+                const on = selectedId === mm.id;
+                return (
+                  <button
+                    key={mm.id}
+                    type="button"
+                    className="d-flex justify-content-between align-items-center w-100 text-start px-3 py-2 border rounded bg-transparent"
+                    style={on ? { borderColor: 'var(--lx-success)', background: 'var(--lx-teal-050)' } : undefined}
+                    onClick={() => pickMember(mm.id)}
+                  >
+                    <span>
+                      <strong>{mm.name}</strong> <span className="lx-badge lx-badge-muted ms-1">{relationLabel(mm.relation)}</span>
+                      <div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{mm.gender} · {mm.age} yrs</div>
+                    </span>
+                    {on && <i className="bi bi-check-circle-fill text-success" />}
+                  </button>
+                );
+              })}
+            </div>
+            {!addingNew && (
+              <button type="button" className="btn btn-sm btn-outline-primary mt-2" onClick={startAddMember}>
+                <i className="bi bi-person-plus me-1" /> Add family member
+              </button>
+            )}
           </div>
         )}
 
-        {searched && !found && (
+        {addingNew && (
           <div className="lx-card lx-card-pad mb-3">
             <div className="lx-stat-label mb-2">
-              <i className="bi bi-person-plus text-primary me-1" />New patient — will be created on submit
+              <i className="bi bi-person-plus text-primary me-1" />{members.length > 0 ? 'New family member' : 'New patient'} — created on submit
             </div>
+            {dupWarn && (
+              <Alert variant="warning" className="py-2">
+                <div className="mb-2">
+                  <i className="bi bi-exclamation-triangle me-1" />
+                  <strong>{dupWarn.name}</strong> ({dupWarn.gender?.[0]} · {dupWarn.age} yrs · {relationLabel(dupWarn.relation)}) already looks registered here.
+                </div>
+                <div className="d-flex gap-2">
+                  <Button size="sm" variant="light" className="border" onClick={() => pickMember(dupWarn.id)}>Use existing</Button>
+                  <Button size="sm" variant="warning" onClick={() => { setForceCreate(true); submit(true); }}>Create anyway</Button>
+                </div>
+              </Alert>
+            )}
             <div className="row g-3">
-              <div className="col-12">
+              <div className="col-12 col-sm-7">
                 <Form.Label>Full Name</Form.Label>
                 <Form.Control value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+              </div>
+              <div className="col-12 col-sm-5">
+                <Form.Label>Relation</Form.Label>
+                <SearchableSelect value={relation} onChange={setRelation} options={RELATION_OPTIONS} />
               </div>
               <div className="col-7">
                 <Form.Label>Gender</Form.Label>
