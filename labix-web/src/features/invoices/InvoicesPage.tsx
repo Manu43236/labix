@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Patient } from '../../domain/types';
-import { Button, Form } from 'react-bootstrap';
+import { Button } from 'react-bootstrap';
 import { api, unwrapPaged } from '../../lib/api';
 import { date, rupees } from '../../lib/fmt';
 import type { Invoice } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { ListToolbar } from '../../components/ui/ListToolbar';
 import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
 import { NewInvoiceModal } from './NewInvoiceModal';
 
@@ -60,7 +61,7 @@ export function InvoicesPage() {
         }
       />
 
-      <div className="d-flex gap-2 mb-3 flex-wrap align-items-center">
+      <ListToolbar search={search} onSearch={setSearch} placeholder="Search invoice or patient…">
         <div className="lx-segment">
           {FILTERS.map((f) => (
             <button key={f || 'all'} className={status === f ? 'active' : ''} onClick={() => setStatus(f)}>
@@ -68,8 +69,7 @@ export function InvoicesPage() {
             </button>
           ))}
         </div>
-        <Form.Control placeholder="Search invoice or patient…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 260 }} />
-      </div>
+      </ListToolbar>
 
       {isLoading ? (
         <Loader />

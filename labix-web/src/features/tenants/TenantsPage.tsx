@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from 'react-bootstrap';
 import { api, unwrap } from '../../lib/api';
 import { date } from '../../lib/fmt';
@@ -11,6 +11,7 @@ import { DataView, Column } from '../../components/ui/DataView';
 import { TenantFormModal } from './TenantFormModal';
 
 export function TenantsPage() {
+  const navigate = useNavigate();
   const [showForm, setShowForm] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ['tenants'],
@@ -23,9 +24,9 @@ export function TenantsPage() {
       header: 'Lab',
       primary: true,
       render: (t) => (
-        <Link to={`/tenants/${t.id}`} style={{ fontWeight: 700, color: 'var(--lx-navy)' }}>
+        <span style={{ fontWeight: 700, color: 'var(--lx-navy)' }}>
           {t.name} <span className="lx-badge lx-badge-teal ms-1">{t.code}</span>
-        </Link>
+        </span>
       ),
     },
     { key: 'city', header: 'City', render: (t) => t.city || '—' },
@@ -61,6 +62,7 @@ export function TenantsPage() {
           columns={columns}
           rows={data ?? []}
           rowKey={(t) => t.id}
+          onRowClick={(t) => navigate(`/tenants/${t.id}`)}
           empty={{ icon: 'bi-building', title: 'No labs yet', hint: 'Onboard your first lab to get started.' }}
         />
       )}

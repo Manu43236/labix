@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Form } from 'react-bootstrap';
 import { api, unwrapPaged } from '../../lib/api';
 import { date } from '../../lib/fmt';
 import type { Invoice } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { ListToolbar } from '../../components/ui/ListToolbar';
 import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
 
 export function ReportsListPage() {
@@ -29,13 +29,8 @@ export function ReportsListPage() {
 
   return (
     <>
-      <PageHeader
-        title="Reports"
-        subtitle="View and print patient reports"
-        actions={
-          <Form.Control placeholder="Search invoice or patient…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 260 }} />
-        }
-      />
+      <PageHeader title="Reports" subtitle="View and print patient reports" />
+      <ListToolbar search={search} onSearch={setSearch} placeholder="Search invoice or patient…" />
       {isLoading ? (
         <Loader />
       ) : (

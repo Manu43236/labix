@@ -9,6 +9,7 @@ import type { StaffUser } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
 const ROLES = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'COLLECTOR', 'TECHNICIAN', 'PATHOLOGIST'];
@@ -25,6 +26,7 @@ const ROLE_HINT: Record<string, string> = {
 export function StaffPage() {
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
+  const [detail, setDetail] = useState<StaffUser | null>(null);
   const [error, setError] = useState('');
 
   const { data, isLoading } = useQuery({
@@ -34,7 +36,7 @@ export function StaffPage() {
 
   const toggle = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) => unwrap(api.patch(`/users/${id}`, { active })),
-    onSuccess: () => { setError(''); qc.invalidateQueries({ queryKey: ['staff'] }); },
+    onSuccess: () => { setError(''); setDetail(null); qc.invalidateQueries({ queryKey: ['staff'] }); },
     onError: (e) => setError(errMessage(e)),
   });
 
@@ -47,20 +49,6 @@ export function StaffPage() {
       header: 'Status',
       render: (u) => (
         <span className={`lx-badge ${u.active ? 'lx-badge-success' : 'lx-badge-muted'}`}>{u.active ? 'Active' : 'Disabled'}</span>
-      ),
-    },
-    {
-      key: 'action',
-      header: 'Action',
-      render: (u) => (
-        <Button
-          size="sm"
-          variant={u.active ? 'outline-danger' : 'outline-primary'}
-          onClick={() => toggle.mutate({ id: u.id, active: !u.active })}
-          disabled={toggle.isPending}
-        >
-          {u.active ? 'Disable' : 'Enable'}
-        </Button>
       ),
     },
   ];
@@ -80,8 +68,39 @@ export function StaffPage() {
       {isLoading ? (
         <Loader />
       ) : (
-        <DataView columns={columns} rows={data ?? []} rowKey={(u) => u.id} empty={{ icon: 'bi-person', title: 'No staff yet' }} />
+        <DataView columns={columns} rows={data ?? []} rowKey={(u) => u.id} onRowClick={(u) => setDetail(u)} empty={{ icon: 'bi-person', title: 'No staff yet' }} />
       )}
+
+      <Drawer
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        icon="bi-person-badge"
+        title={detail?.name ?? ''}
+        footer={
+          detail ? (
+            <Button
+              variant={detail.active ? 'outline-danger' : 'outline-primary'}
+              onClick={() => toggle.mutate({ id: detail.id, active: !detail.active })}
+              disabled={toggle.isPending}
+            >
+              <i className={`bi ${detail.active ? 'bi-slash-circle' : 'bi-check-circle'} me-1`} />
+              {toggle.isPending ? 'Saving…' : detail.active ? 'Disable Staff' : 'Enable Staff'}
+            </Button>
+          ) : null
+        }
+      >
+        {detail && (
+          <DetailGrid>
+            <DetailField label="Role">{titleCase(detail.role)}</DetailField>
+            <DetailField label="Mobile">{detail.mobile || '—'}</DetailField>
+            <DetailField label="Status">
+              <span className={`lx-badge ${detail.active ? 'lx-badge-success' : 'lx-badge-muted'}`}>{detail.active ? 'Active' : 'Disabled'}</span>
+            </DetailField>
+            <DetailField label="Access" span>{ROLE_HINT[detail.role] ?? '—'}</DetailField>
+          </DetailGrid>
+        )}
+      </Drawer>
+
       <AddStaffModal show={showForm} onClose={() => setShowForm(false)} roles={ROLES} roleHint={ROLE_HINT} onSaved={() => qc.invalidateQueries({ queryKey: ['staff'] })} />
     </>
   );

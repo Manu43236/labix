@@ -1,19 +1,23 @@
 import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button, Form } from 'react-bootstrap';
+import { Button } from 'react-bootstrap';
 import { api, unwrapPaged } from '../../lib/api';
 import { date, titleCase } from '../../lib/fmt';
 import type { Patient } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { ListToolbar } from '../../components/ui/ListToolbar';
+import { Drawer } from '../../components/ui/Drawer';
+import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { PatientFormModal } from './PatientFormModal';
 
 export function PatientsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [detail, setDetail] = useState<Patient | null>(null);
   const [editPatient, setEditPatient] = useState<Patient | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -28,22 +32,6 @@ export function PatientsPage() {
     { key: 'gender', header: 'Gender', render: (p) => titleCase(p.gender) },
     { key: 'age', header: 'Age', render: (p) => `${p.age} yrs` },
     { key: 'created', header: 'Registered', render: (p) => date(p.createdAt) },
-    {
-      key: 'action',
-      header: '',
-      render: (p) => (
-        <div className="d-flex gap-2 justify-content-end">
-          <Button
-            size="sm"
-            variant="outline-primary"
-            title="New invoice"
-            onClick={(e) => { e.stopPropagation(); navigate('/invoices', { state: { newInvoiceFor: p } }); }}
-          >
-            <i className="bi bi-receipt" />
-          </Button>
-        </div>
-      ),
-    },
   ];
 
   return (
@@ -52,19 +40,12 @@ export function PatientsPage() {
         title="Patients"
         subtitle="Register and find patients by mobile"
         actions={
-          <>
-            <Form.Control
-              placeholder="Search name or mobile…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ maxWidth: 240 }}
-            />
-            <Button onClick={() => setShowForm(true)}>
-              <i className="bi bi-person-plus me-1" /> Register
-            </Button>
-          </>
+          <Button onClick={() => setShowForm(true)}>
+            <i className="bi bi-person-plus me-1" /> Register
+          </Button>
         }
       />
+      <ListToolbar search={search} onSearch={setSearch} placeholder="Search name or mobile…" />
       {isLoading ? (
         <Loader />
       ) : (
@@ -72,10 +53,43 @@ export function PatientsPage() {
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(p) => p.id}
-          onRowClick={(p) => setEditPatient(p)}
+          onRowClick={(p) => setDetail(p)}
           empty={{ icon: 'bi-people', title: 'No patients found', hint: 'Register your first patient to begin.' }}
         />
       )}
+
+      <Drawer
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        icon="bi-person"
+        title={detail?.name ?? ''}
+        actions={
+          detail ? (
+            <button type="button" className="lx-icon-btn" title="Edit patient" onClick={() => { const p = detail; setDetail(null); setEditPatient(p); }}>
+              <i className="bi bi-pencil" />
+            </button>
+          ) : null
+        }
+        footer={
+          detail ? (
+            <Button onClick={() => { const p = detail; setDetail(null); navigate('/invoices', { state: { newInvoiceFor: p } }); }}>
+              <i className="bi bi-receipt me-1" /> New Invoice
+            </Button>
+          ) : null
+        }
+      >
+        {detail && (
+          <DetailGrid>
+            <DetailField label="Mobile">{detail.mobile}</DetailField>
+            <DetailField label="Gender">{titleCase(detail.gender)}</DetailField>
+            <DetailField label="Age">{detail.age} yrs</DetailField>
+            <DetailField label="Registered">{date(detail.createdAt)}</DetailField>
+            <DetailField label="Email">{detail.email || '—'}</DetailField>
+            <DetailField label="Address" span>{detail.address || '—'}</DetailField>
+          </DetailGrid>
+        )}
+      </Drawer>
+
       <PatientFormModal show={showForm} onClose={() => setShowForm(false)} />
       <PatientFormModal show={!!editPatient} editPatient={editPatient} onClose={() => setEditPatient(null)} />
     </>

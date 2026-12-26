@@ -41,15 +41,6 @@ export function ResultsPage() {
     { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.invoice.patient.name}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoice.number} · {i.invoice.patient.age}y {i.invoice.patient.gender?.[0]}</div></> },
     { key: 'test', header: 'Test', render: (i) => i.testName },
     { key: 'ref', header: 'Reference', render: (i) => `${refText(i.masterTest)} ${i.masterTest.unit ?? ''}`.trim() || '—' },
-    {
-      key: 'action',
-      header: 'Action',
-      render: (i) => (
-        <Button size="sm" onClick={() => setEditing(i)}>
-          <i className="bi bi-pencil-square me-1" /> Enter Result
-        </Button>
-      ),
-    },
   ];
 
   return (
@@ -62,6 +53,7 @@ export function ResultsPage() {
           columns={columns}
           rows={data ?? []}
           rowKey={(i) => i.id}
+          onRowClick={(i) => setEditing(i)}
           empty={{ icon: 'bi-clipboard-check', title: 'Worklist is clear', hint: 'Received samples will appear here.' }}
         />
       )}
