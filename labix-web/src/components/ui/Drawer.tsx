@@ -49,13 +49,16 @@ export function Drawer({ open, onClose, title, icon, actions, footer, width = 48
     if (!rendered) prevFocus.current?.focus?.();
   }, [rendered]);
 
-  // Lock background scroll while mounted.
+  // Lock background scroll while mounted; flag the body so print can isolate
+  // the drawer contents (e.g. the report preview) from the page behind it.
   useEffect(() => {
     if (!rendered) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('lx-drawer-open');
     return () => {
       document.body.style.overflow = prev;
+      document.body.classList.remove('lx-drawer-open');
     };
   }, [rendered]);
 

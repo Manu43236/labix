@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, unwrapPaged } from '../../lib/api';
 import { dateTime, titleCase } from '../../lib/fmt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { Drawer } from '../../components/ui/Drawer';
+import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 
 interface AuditRow {
   id: string;
@@ -15,6 +18,7 @@ interface AuditRow {
 }
 
 export function AuditPage() {
+  const [detail, setDetail] = useState<AuditRow | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ['audit'],
     queryFn: () => unwrapPaged<AuditRow>(api.get('/audit', { params: { limit: 100 } })),
@@ -33,8 +37,31 @@ export function AuditPage() {
       {isLoading ? (
         <Loader />
       ) : (
-        <DataView columns={columns} rows={data?.items ?? []} rowKey={(r) => r.id} empty={{ icon: 'bi-shield-check', title: 'No activity logged yet' }} />
+        <DataView
+          columns={columns}
+          rows={data?.items ?? []}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => setDetail(r)}
+          empty={{ icon: 'bi-shield-check', title: 'No activity logged yet' }}
+        />
       )}
+
+      <Drawer
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        icon="bi-shield-check"
+        title={detail ? titleCase(detail.action) : ''}
+      >
+        {detail && (
+          <DetailGrid>
+            <DetailField label="Action">{titleCase(detail.action)}</DetailField>
+            <DetailField label="Entity">{detail.entity}</DetailField>
+            <DetailField label="Entity ID" span>{detail.entityId || '—'}</DetailField>
+            <DetailField label="By">{detail.user ? `${detail.user.name} (${titleCase(detail.user.role)})` : 'System'}</DetailField>
+            <DetailField label="When">{dateTime(detail.createdAt)}</DetailField>
+          </DetailGrid>
+        )}
+      </Drawer>
     </>
   );
 }

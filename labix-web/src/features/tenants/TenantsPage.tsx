@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import { Button } from 'react-bootstrap';
 import { api, unwrap } from '../../lib/api';
 import { date } from '../../lib/fmt';
@@ -8,11 +7,13 @@ import type { Tenant } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { Drawer } from '../../components/ui/Drawer';
 import { TenantFormModal } from './TenantFormModal';
+import { TenantDetail } from './TenantDetail';
 
 export function TenantsPage() {
-  const navigate = useNavigate();
   const [showForm, setShowForm] = useState(false);
+  const [detail, setDetail] = useState<Tenant | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ['tenants'],
     queryFn: () => unwrap<Tenant[]>(api.get('/tenants')),
@@ -62,10 +63,21 @@ export function TenantsPage() {
           columns={columns}
           rows={data ?? []}
           rowKey={(t) => t.id}
-          onRowClick={(t) => navigate(`/tenants/${t.id}`)}
+          onRowClick={(t) => setDetail(t)}
           empty={{ icon: 'bi-building', title: 'No labs yet', hint: 'Onboard your first lab to get started.' }}
         />
       )}
+
+      <Drawer
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        width={720}
+        icon="bi-building"
+        title={detail ? <>{detail.name} <span className="lx-badge lx-badge-teal ms-1">{detail.code}</span></> : ''}
+      >
+        {detail && <TenantDetail id={detail.id} />}
+      </Drawer>
+
       <TenantFormModal show={showForm} onClose={() => setShowForm(false)} />
     </>
   );

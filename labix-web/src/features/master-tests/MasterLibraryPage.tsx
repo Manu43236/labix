@@ -10,6 +10,7 @@ import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { Drawer } from '../../components/ui/Drawer';
+import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 
 const SAMPLE_TYPES = ['BLOOD', 'SERUM', 'PLASMA', 'URINE', 'STOOL', 'SWAB', 'OTHER'];
 
@@ -17,6 +18,7 @@ export function MasterLibraryPage() {
   const qc = useQueryClient();
   const [showTest, setShowTest] = useState(false);
   const [showCat, setShowCat] = useState(false);
+  const [detail, setDetail] = useState<MasterTest | null>(null);
 
   const { data: tests, isLoading } = useQuery({
     queryKey: ['library'],
@@ -68,9 +70,28 @@ export function MasterLibraryPage() {
           columns={columns}
           rows={tests ?? []}
           rowKey={(t) => t.id}
+          onRowClick={(t) => setDetail(t)}
           empty={{ icon: 'bi-journal-medical', title: 'No tests in the library yet' }}
         />
       )}
+
+      <Drawer
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        icon="bi-flask"
+        title={detail ? <>{detail.name} <span className="lx-badge lx-badge-muted ms-1">{detail.code}</span></> : ''}
+      >
+        {detail && (
+          <DetailGrid>
+            <DetailField label="Category">{detail.category?.name ?? '—'}</DetailField>
+            <DetailField label="Sample">{detail.sampleType}</DetailField>
+            <DetailField label="Unit">{detail.unit || '—'}</DetailField>
+            <DetailField label="Reference">{referenceText(detail)}</DetailField>
+            <DetailField label="Method">{detail.method || '—'}</DetailField>
+            <DetailField label="Base price">{rupees(detail.basePrice)}</DetailField>
+          </DetailGrid>
+        )}
+      </Drawer>
 
       <CategoryModal show={showCat} onClose={() => setShowCat(false)} onSaved={() => qc.invalidateQueries({ queryKey: ['categories'] })} />
       <TestModal

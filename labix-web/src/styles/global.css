@@ -1011,6 +1011,17 @@ textarea.form-control {
 @media print {
   .lx-no-print { display: none !important; }
   body { background: #fff; }
+  /* When a drawer is open (e.g. the report preview), print only its contents. */
+  body.lx-drawer-open * { visibility: hidden; }
+  body.lx-drawer-open .lx-drawer-panel,
+  body.lx-drawer-open .lx-drawer-panel * { visibility: visible; }
+  body.lx-drawer-open .lx-drawer-overlay,
+  body.lx-drawer-open .lx-drawer-header { display: none !important; }
+  body.lx-drawer-open .lx-drawer-panel {
+    position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none;
+    height: auto; box-shadow: none; transform: none;
+  }
+  body.lx-drawer-open .lx-drawer-body { overflow: visible; padding: 0; }
 }
 /* ---------- Inline toggle switch (shared) ---------- */
 .lx-switch.form-check{display:inline-flex;align-items:center;gap:.5rem;margin:0;min-height:0;padding-left:0}
@@ -1085,7 +1096,6 @@ textarea.form-control {
 .lx-catalog-count{color:var(--lx-text-muted);font-size:var(--lx-text-sm);font-weight:500;white-space:nowrap}
 .lx-test-name{max-width:22rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--lx-navy)}
 .lx-test-meta{display:flex;align-items:center;gap:.375rem;margin-top:.2rem;font-size:var(--lx-text-xs);color:var(--lx-text-muted);white-space:nowrap}
-.lx-price-input{width:6.5rem}
 /* Add/Edit Test form */
 .lx-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 .lx-field{display:flex;flex-direction:column;gap:.35rem;min-width:0}

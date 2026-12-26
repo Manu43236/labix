@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import { api, unwrapPaged } from '../../lib/api';
 import { date } from '../../lib/fmt';
 import type { Invoice } from '../../domain/types';
@@ -8,11 +7,13 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { ListToolbar } from '../../components/ui/ListToolbar';
+import { Drawer } from '../../components/ui/Drawer';
 import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
+import { ReportDetail } from './ReportDetail';
 
 export function ReportsListPage() {
-  const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const [detail, setDetail] = useState<Invoice | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['report-invoices', search],
@@ -38,10 +39,20 @@ export function ReportsListPage() {
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(i) => i.id}
-          onRowClick={(i) => navigate(`/reports/${i.id}`)}
+          onRowClick={(i) => setDetail(i)}
           empty={{ icon: 'bi-file-earmark-medical', title: 'No reports yet', hint: 'Reports appear after invoices are created.' }}
         />
       )}
+
+      <Drawer
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        width={940}
+        icon="bi-file-earmark-medical"
+        title={detail ? `Report · ${detail.number}` : ''}
+      >
+        {detail && <ReportDetail invoiceId={detail.id} />}
+      </Drawer>
     </>
   );
 }

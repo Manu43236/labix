@@ -10,8 +10,10 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { ListToolbar } from '../../components/ui/ListToolbar';
+import { Drawer } from '../../components/ui/Drawer';
 import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
 import { NewInvoiceModal } from './NewInvoiceModal';
+import { InvoiceDetail } from './InvoiceDetail';
 
 const FILTERS = ['', 'UNPAID', 'PARTIAL', 'PAID'] as const;
 
@@ -21,6 +23,7 @@ export function InvoicesPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>('');
   const [showForm, setShowForm] = useState(false);
+  const [detail, setDetail] = useState<Invoice | null>(null);
   const [initialPatient, setInitialPatient] = useState<Patient | null>(null);
 
   // Opened from the patient list → auto-open a prefilled New Invoice.
@@ -78,10 +81,20 @@ export function InvoicesPage() {
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(i) => i.id}
-          onRowClick={(i) => navigate(`/invoices/${i.id}`)}
+          onRowClick={(i) => setDetail(i)}
           empty={{ icon: 'bi-receipt', title: 'No invoices yet', hint: 'Create your first invoice.' }}
         />
       )}
+
+      <Drawer
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        width={900}
+        icon="bi-receipt"
+        title={detail ? `Invoice ${detail.number}` : ''}
+      >
+        {detail && <InvoiceDetail id={detail.id} />}
+      </Drawer>
 
       <NewInvoiceModal
         show={showForm}
