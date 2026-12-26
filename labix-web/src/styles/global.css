@@ -1071,6 +1071,16 @@ textarea.form-control {
 .lx-icon-btn.danger{border-color:#dc3545;background:#fdecec;color:#b91c1c}
 .lx-icon-btn.danger:hover{background:#dc3545;border-color:#dc3545;color:#fff}
 
+/* ---------- Stage tabs (Lab Work) ---------- */
+.lx-tabs{display:flex;gap:.25rem;flex-wrap:wrap;border-bottom:1px solid var(--lx-border);margin-bottom:1rem}
+.lx-tab{display:inline-flex;align-items:center;gap:.4rem;padding:.6rem .9rem;border:0;background:none;color:var(--lx-text-muted);font-weight:600;font-size:var(--lx-text-sm);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap;transition:color var(--duration-fast),border-color var(--duration-fast)}
+.lx-tab:hover{color:var(--lx-navy)}
+.lx-tab.active{color:var(--lx-teal-700);border-bottom-color:var(--lx-teal)}
+.lx-tab i{font-size:1rem}
+.lx-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:1.3rem;height:1.3rem;padding:0 .4rem;border-radius:999px;background:var(--lx-surface-2);color:var(--lx-text-muted);font-size:var(--lx-text-xs);font-weight:700}
+.lx-tab.active .lx-tab-count{background:var(--lx-teal-050);color:var(--lx-teal-700)}
+@media (max-width:48rem){.lx-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}}
+
 /* ---------- Shared list toolbar (search + filters) ---------- */
 .lx-list-toolbar{display:flex;align-items:center;gap:.625rem;flex-wrap:wrap;margin-bottom:.875rem}
 .lx-list-search{flex:1 1 220px;max-width:280px;min-width:0}

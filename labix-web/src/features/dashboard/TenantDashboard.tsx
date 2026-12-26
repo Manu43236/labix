@@ -35,10 +35,7 @@ type Tile = { to: string; label: string; icon: string; accent: string; hint: (d:
 const TILES: Tile[] = [
   { to: '/patients', label: 'Patients', icon: 'bi-people', accent: 'var(--lx-cyan)', hint: (d) => `${d.kpis.patients} registered` },
   { to: '/invoices', label: 'Invoices', icon: 'bi-receipt', accent: 'var(--lx-indigo)', hint: (d) => `${d.kpis.invoices} total` },
-  { to: '/collection', label: 'Collection', icon: 'bi-droplet-half', accent: 'var(--lx-teal)', hint: (d) => `${d.pipeline.PENDING} to collect` },
-  { to: '/results', label: 'Results', icon: 'bi-clipboard-pulse', accent: 'var(--lx-warning)', hint: (d) => `${d.pipeline.RECEIVED + d.pipeline.IN_PROGRESS} in progress` },
-  { to: '/verify', label: 'Verification', icon: 'bi-patch-check', accent: 'var(--lx-success)', hint: (d) => `${d.pipeline.RESULTED} to verify` },
-  { to: '/reports', label: 'Reports', icon: 'bi-file-earmark-medical', accent: 'var(--lx-navy)', hint: () => 'View & print' },
+  { to: '/lab-work', label: 'Lab Work', icon: 'bi-diagram-3', accent: 'var(--lx-teal)', hint: (d) => `${d.pipeline.PENDING} to collect · ${d.pipeline.RESULTED} to verify` },
   { to: '/catalog', label: 'Catalog', icon: 'bi-list-check', accent: 'var(--lx-teal)', hint: () => 'Manage tests' },
   { to: '/staff', label: 'Staff', icon: 'bi-person-badge', accent: 'var(--lx-cyan)', hint: () => 'Team & roles' },
 ];

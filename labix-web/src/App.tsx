@@ -13,10 +13,7 @@ import { CatalogPage } from './features/master-tests/CatalogPage';
 import { PatientsPage } from './features/patients/PatientsPage';
 import { InvoicesPage } from './features/invoices/InvoicesPage';
 import { InvoiceDetailPage } from './features/invoices/InvoiceDetailPage';
-import { CollectionPage } from './features/workflow/CollectionPage';
-import { ResultsPage } from './features/workflow/ResultsPage';
-import { VerifyPage } from './features/workflow/VerifyPage';
-import { ReportsListPage } from './features/reports/ReportsListPage';
+import { LabWorkPage } from './features/workflow/LabWorkPage';
 import { ReportViewPage } from './features/reports/ReportViewPage';
 import { StaffPage } from './features/staff/StaffPage';
 import { AuditPage } from './features/audit/AuditPage';
@@ -68,10 +65,12 @@ export function App() {
         <Route path="/patients" element={<PatientsPage />} />
         <Route path="/invoices" element={<InvoicesPage />} />
         <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
-        <Route path="/collection" element={<CollectionPage />} />
-        <Route path="/results" element={<ResultsPage />} />
-        <Route path="/verify" element={<VerifyPage />} />
-        <Route path="/reports" element={<ReportsListPage />} />
+        <Route path="/lab-work" element={<LabWorkPage />} />
+        {/* Legacy routes redirect into the matching Lab Work tab (deep links/bookmarks). */}
+        <Route path="/collection" element={<Navigate to="/lab-work?tab=collection" replace />} />
+        <Route path="/results" element={<Navigate to="/lab-work?tab=results" replace />} />
+        <Route path="/verify" element={<Navigate to="/lab-work?tab=verify" replace />} />
+        <Route path="/reports" element={<Navigate to="/lab-work?tab=reports" replace />} />
         <Route path="/reports/:invoiceId" element={<ReportViewPage />} />
         <Route path="/staff" element={<StaffPage />} />
         <Route path="/audit" element={<AuditPage />} />

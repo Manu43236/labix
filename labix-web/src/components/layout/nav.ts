@@ -16,20 +16,14 @@ export const NAV: NavItem[] = [
   { to: '/tenants', label: 'Labs', icon: 'bi-building', roles: ['SUPER_ADMIN'], section: 'Platform' },
   { to: '/library', label: 'Master Library', icon: 'bi-journal-medical', roles: ['SUPER_ADMIN'], section: 'Platform' },
 
-  // Tenant dashboard
+  // Tenant workspace (top-level)
   { to: '/', label: 'Dashboard', icon: 'bi-grid-1x2', roles: ALL_TENANT, section: 'Lab' },
+  { to: '/patients', label: 'Patients', icon: 'bi-people', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Lab' },
+  { to: '/invoices', label: 'Invoices', icon: 'bi-receipt', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Lab' },
+  // One merged item for Collection → Result Entry → Verification → Reports.
+  { to: '/lab-work', label: 'Lab Work', icon: 'bi-diagram-3', roles: ALL_TENANT, section: 'Lab' },
 
-  // Front office
-  { to: '/patients', label: 'Patients', icon: 'bi-people', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Front Office' },
-  { to: '/invoices', label: 'Invoices', icon: 'bi-receipt', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Front Office' },
-
-  // Lab workflow
-  { to: '/collection', label: 'Collection', icon: 'bi-droplet-half', roles: ['ADMIN', 'MANAGER', 'COLLECTOR'], section: 'Workflow' },
-  { to: '/results', label: 'Result Entry', icon: 'bi-clipboard-pulse', roles: ['ADMIN', 'MANAGER', 'TECHNICIAN'], section: 'Workflow' },
-  { to: '/verify', label: 'Verification', icon: 'bi-patch-check', roles: ['ADMIN', 'MANAGER', 'PATHOLOGIST'], section: 'Workflow' },
-  { to: '/reports', label: 'Reports', icon: 'bi-file-earmark-medical', roles: ALL_TENANT, section: 'Workflow' },
-
-  // Admin
+  // Administration
   { to: '/catalog', label: 'Test Catalog', icon: 'bi-list-check', roles: ['ADMIN'], section: 'Administration' },
   { to: '/staff', label: 'Staff & Roles', icon: 'bi-person-badge', roles: ['ADMIN'], section: 'Administration' },
   { to: '/audit', label: 'Audit Trail', icon: 'bi-shield-check', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], section: 'Administration' },
@@ -45,9 +39,9 @@ const LANDING: Record<Role, string> = {
   ADMIN: '/',
   MANAGER: '/',
   RECEPTIONIST: '/patients',
-  COLLECTOR: '/collection',
-  TECHNICIAN: '/results',
-  PATHOLOGIST: '/verify',
+  COLLECTOR: '/lab-work',
+  TECHNICIAN: '/lab-work',
+  PATHOLOGIST: '/lab-work',
 };
 
 export const landingFor = (role: Role): string => LANDING[role] ?? '/';
