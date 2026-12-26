@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from 'react-bootstrap';
-import { api, unwrapPaged } from '../../lib/api';
 import { date, rupees } from '../../lib/fmt';
 import type { Invoice, Patient } from '../../domain/types';
+import { useServerPaged } from '../../lib/useServerPaged';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { ListToolbar } from '../../components/ui/ListToolbar';
+import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
 import { Drawer } from '../../components/ui/Drawer';
 import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
@@ -25,8 +25,6 @@ export function VisitsPage() {
   const location = useLocation();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
   const [showForm, setShowForm] = useState(false);
   const [detail, setDetail] = useState<Invoice | null>(null);
   const [initialPatient, setInitialPatient] = useState<Patient | null>(null);
@@ -41,14 +39,7 @@ export function VisitsPage() {
     }
   }, [location.state, navigate]);
 
-  // Reset to first page whenever the query changes.
-  useEffect(() => { setPage(1); }, [search, status, pageSize]);
-
-  const { data, isLoading } = useQuery({
-    queryKey: ['visits', search, status, page, pageSize],
-    queryFn: () => unwrapPaged<Invoice>(api.get('/invoices', { params: { search, status, page, limit: pageSize } })),
-    placeholderData: keepPreviousData,
-  });
+  const list = useServerPaged<Invoice>(['visits'], '/invoices', { search, status });
 
   const renderStatus = (i: Invoice) => {
     if (i.status === 'CANCELLED') return <InvoiceStatusBadge status="CANCELLED" />;
@@ -68,46 +59,47 @@ export function VisitsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Visits"
-        subtitle="Every order/entry — an invoice number is generated on first payment"
-        actions={
-          <Button onClick={() => setShowForm(true)}>
-            <i className="bi bi-clipboard2-pulse me-1" /> New Visit
-          </Button>
+      <ListLayout
+        head={
+          <>
+            <PageHeader
+              title="Visits"
+              subtitle="Every order/entry — an invoice number is generated on first payment"
+              actions={
+                <Button onClick={() => setShowForm(true)}>
+                  <i className="bi bi-clipboard2-pulse me-1" /> New Visit
+                </Button>
+              }
+            />
+            <ListToolbar
+              search={search}
+              onSearch={setSearch}
+              placeholder="Search visit, invoice or patient…"
+              pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+            >
+              <div className="lx-segment">
+                {FILTERS.map((f) => (
+                  <button key={f || 'all'} className={status === f ? 'active' : ''} onClick={() => setStatus(f)}>
+                    {f ? f.charAt(0) + f.slice(1).toLowerCase() : 'All'}
+                  </button>
+                ))}
+              </div>
+            </ListToolbar>
+          </>
         }
-      />
-
-      <ListToolbar search={search} onSearch={setSearch} placeholder="Search visit, invoice or patient…">
-        <div className="lx-segment">
-          {FILTERS.map((f) => (
-            <button key={f || 'all'} className={status === f ? 'active' : ''} onClick={() => setStatus(f)}>
-              {f ? f.charAt(0) + f.slice(1).toLowerCase() : 'All'}
-            </button>
-          ))}
-        </div>
-      </ListToolbar>
-
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Pagination
-            page={page}
-            pageSize={pageSize}
-            total={data?.total ?? 0}
-            onPage={setPage}
-            onPageSize={setPageSize}
-          />
+      >
+        {list.isLoading ? (
+          <Loader />
+        ) : (
           <DataView
             columns={columns}
-            rows={data?.items ?? []}
+            rows={list.items}
             rowKey={(i) => i.id}
             onRowClick={(i) => setDetail(i)}
             empty={{ icon: 'bi-clipboard2-pulse', title: 'No visits yet', hint: 'Register a patient and start a visit.' }}
           />
-        </>
-      )}
+        )}
+      </ListLayout>
 
       <Drawer
         open={!!detail}

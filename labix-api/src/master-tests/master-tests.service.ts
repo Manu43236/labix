@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateCategoryDto, CreateMasterTestDto, SetTenantTestDto, UpdateMasterTestDto, UpsertLabTestDto } from './dto';
@@ -41,11 +42,20 @@ export class MasterTestsService {
     return this.prisma.testCategory.create({ data: { name: dto.name } });
   }
 
-  listMasterTests() {
-    return this.prisma.masterTest.findMany({
-      orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
-      include: { category: { select: { name: true } }, parameters: { orderBy: { sortOrder: "asc" } } },
-    });
+  async listMasterTests(search?: string, page?: number, limit?: number) {
+    const where: Prisma.MasterTestWhereInput = search
+      ? { OR: [{ name: { contains: search } }, { code: { contains: search } }] }
+      : {};
+    const [total, items] = await Promise.all([
+      this.prisma.masterTest.count({ where }),
+      this.prisma.masterTest.findMany({
+        where,
+        orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
+        include: { category: { select: { name: true } }, parameters: { orderBy: { sortOrder: 'asc' } } },
+        ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
+      }),
+    ]);
+    return { items, total };
   }
 
   async createMasterTest(dto: CreateMasterTestDto, actorId: string) {
@@ -72,17 +82,34 @@ export class MasterTestsService {
   // ---- Tenant catalog (ADMIN) ----
 
   // Every active master test, annotated with this tenant's enabled flag + price.
-  async catalogForTenant(tenantId: string) {
-    const [masters, tenantTests] = await Promise.all([
+  // Filtering (search / category / source / enabled-only) and pagination are
+  // applied server-side so Next/Prev fetch the right page.
+  async catalogForTenant(
+    tenantId: string,
+    opts: { search?: string; category?: string; source?: string; enabledOnly?: boolean; page?: number; limit?: number } = {},
+  ) {
+    const and: Prisma.MasterTestWhereInput[] = [{ active: true }];
+    if (opts.source === 'OWN') and.push({ tenantId });
+    else if (opts.source === 'LIB') and.push({ tenantId: null });
+    else and.push({ OR: [{ tenantId: null }, { tenantId }] });
+    if (opts.search) and.push({ OR: [{ name: { contains: opts.search } }, { code: { contains: opts.search } }] });
+    if (opts.category && opts.category !== 'ALL') and.push({ category: { name: opts.category } });
+    if (opts.enabledOnly) and.push({ tenantTests: { some: { tenantId, enabled: true } } });
+    const where: Prisma.MasterTestWhereInput = { AND: and };
+
+    const { page, limit } = opts;
+    const [total, masters, tenantTests] = await Promise.all([
+      this.prisma.masterTest.count({ where }),
       this.prisma.masterTest.findMany({
-        where: { active: true, OR: [{ tenantId: null }, { tenantId }] },
+        where,
         orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
-        include: { category: { select: { name: true } }, parameters: { orderBy: { sortOrder: "asc" } } },
+        include: { category: { select: { name: true } }, parameters: { orderBy: { sortOrder: 'asc' } } },
+        ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
       }),
       this.prisma.tenantTest.findMany({ where: { tenantId } }),
     ]);
     const byMaster = new Map(tenantTests.map((t) => [t.masterTestId, t]));
-    return masters.map((m) => {
+    const items = masters.map((m) => {
       const tt = byMaster.get(m.id);
       return {
         masterTestId: m.id,
@@ -96,6 +123,7 @@ export class MasterTestsService {
         price: tt?.price ?? m.basePrice,
       };
     });
+    return { items, total };
   }
 
   async setTenantTest(tenantId: string, masterTestId: string, dto: SetTenantTestDto, actorId: string) {

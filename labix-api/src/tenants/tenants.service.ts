@@ -96,12 +96,16 @@ export class TenantsService {
     return this.findOne(tenant.id);
   }
 
-  async findAll() {
-    const tenants = await this.prisma.tenant.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: { _count: { select: { users: true, patients: true, invoices: true } } },
-    });
-    return tenants;
+  async findAll(page?: number, limit?: number) {
+    const [total, items] = await Promise.all([
+      this.prisma.tenant.count(),
+      this.prisma.tenant.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: { _count: { select: { users: true, patients: true, invoices: true } } },
+        ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
+      }),
+    ]);
+    return { items, total };
   }
 
   async findOne(id: string) {

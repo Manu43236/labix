@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { api, unwrapPaged } from '../../lib/api';
+import { useState } from 'react';
 import { date, rupees } from '../../lib/fmt';
 import type { Invoice } from '../../domain/types';
+import { useServerPaged } from '../../lib/useServerPaged';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { ListToolbar } from '../../components/ui/ListToolbar';
+import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
 import { Drawer } from '../../components/ui/Drawer';
 import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
@@ -15,23 +15,13 @@ import { InvoiceDetail } from './InvoiceDetail';
 const FILTERS = ['', 'UNPAID', 'PARTIAL', 'PAID', 'CANCELLED'] as const;
 
 // Invoices = visits that have an invoice number (payment made), plus cancelled
-// invoices. Unpaid visits with no invoice live on the Visits screen. Creation
-// happens there too (an entry becomes an invoice on first payment).
+// invoices. Unpaid visits with no invoice live on the Visits screen.
 export function InvoicesPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
   const [detail, setDetail] = useState<Invoice | null>(null);
 
-  useEffect(() => { setPage(1); }, [search, status, pageSize]);
-
-  const { data, isLoading } = useQuery({
-    queryKey: ['invoices', search, status, page, pageSize],
-    queryFn: () =>
-      unwrapPaged<Invoice>(api.get('/invoices', { params: { search, status, page, limit: pageSize, invoiced: 'true' } })),
-    placeholderData: keepPreviousData,
-  });
+  const list = useServerPaged<Invoice>(['invoices'], '/invoices', { search, status, invoiced: 'true' });
 
   const columns: Column<Invoice>[] = [
     {
@@ -55,38 +45,39 @@ export function InvoicesPage() {
 
   return (
     <>
-      <PageHeader title="Invoices" subtitle="Billed visits and partial payments" />
-
-      <ListToolbar search={search} onSearch={setSearch} placeholder="Search invoice or patient…">
-        <div className="lx-segment">
-          {FILTERS.map((f) => (
-            <button key={f || 'all'} className={status === f ? 'active' : ''} onClick={() => setStatus(f)}>
-              {f ? f.charAt(0) + f.slice(1).toLowerCase() : 'All'}
-            </button>
-          ))}
-        </div>
-      </ListToolbar>
-
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Pagination
-            page={page}
-            pageSize={pageSize}
-            total={data?.total ?? 0}
-            onPage={setPage}
-            onPageSize={setPageSize}
-          />
+      <ListLayout
+        head={
+          <>
+            <PageHeader title="Invoices" subtitle="Billed visits and partial payments" />
+            <ListToolbar
+              search={search}
+              onSearch={setSearch}
+              placeholder="Search invoice or patient…"
+              pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+            >
+              <div className="lx-segment">
+                {FILTERS.map((f) => (
+                  <button key={f || 'all'} className={status === f ? 'active' : ''} onClick={() => setStatus(f)}>
+                    {f ? f.charAt(0) + f.slice(1).toLowerCase() : 'All'}
+                  </button>
+                ))}
+              </div>
+            </ListToolbar>
+          </>
+        }
+      >
+        {list.isLoading ? (
+          <Loader />
+        ) : (
           <DataView
             columns={columns}
-            rows={data?.items ?? []}
+            rows={list.items}
             rowKey={(i) => i.id}
             onRowClick={(i) => setDetail(i)}
             empty={{ icon: 'bi-receipt', title: 'No invoices yet', hint: 'Invoices appear once a visit takes its first payment.' }}
           />
-        </>
-      )}
+        )}
+      </ListLayout>
 
       <Drawer
         open={!!detail}

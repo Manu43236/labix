@@ -1,6 +1,7 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
+import { paginated } from '../common/api-response';
 import { Roles } from '../common/roles.decorator';
 import { CreateCategoryDto, CreateMasterTestDto, SetTenantTestDto, UpdateMasterTestDto, UpsertLabTestDto } from './dto';
 import { MasterTestsService } from './master-tests.service';
@@ -29,8 +30,9 @@ export class MasterTestsController {
 
   @Get('library')
   @Roles(Role.SUPER_ADMIN)
-  listLibrary() {
-    return this.svc.listMasterTests();
+  async listLibrary(@Query('search') search?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
+    const res = await this.svc.listMasterTests(search, Number(page) || 1, limit ? Number(limit) : undefined);
+    return limit ? paginated(res.items, res.total, Number(page) || 1, Number(limit)) : res.items;
   }
 
   @Post('library')
@@ -48,8 +50,24 @@ export class MasterTestsController {
   // ---- Tenant catalog: ADMIN enable/disable + price ----
   @Get('catalog')
   @Roles(Role.ADMIN)
-  catalog(@CurrentUser() user: AuthUser) {
-    return this.svc.catalogForTenant(this.tenantOf(user));
+  async catalog(
+    @CurrentUser() user: AuthUser,
+    @Query('search') search?: string,
+    @Query('category') category?: string,
+    @Query('source') source?: string,
+    @Query('enabledOnly') enabledOnly?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const res = await this.svc.catalogForTenant(this.tenantOf(user), {
+      search,
+      category,
+      source,
+      enabledOnly: enabledOnly === 'true',
+      page: Number(page) || 1,
+      limit: limit ? Number(limit) : undefined,
+    });
+    return limit ? paginated(res.items, res.total, Number(page) || 1, Number(limit)) : res.items;
   }
 
   @Put('catalog/:masterTestId')

@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
+import { paginated } from '../common/api-response';
 import { Roles } from '../common/roles.decorator';
 import { CreateTenantDto, UpdateTenantDto } from './dto';
 import { TenantsService } from './tenants.service';
@@ -17,8 +18,9 @@ export class TenantsController {
   }
 
   @Get()
-  findAll() {
-    return this.tenants.findAll();
+  async findAll(@Query('page') page?: string, @Query('limit') limit?: string) {
+    const res = await this.tenants.findAll(Number(page) || 1, limit ? Number(limit) : undefined);
+    return limit ? paginated(res.items, res.total, Number(page) || 1, Number(limit)) : res.items;
   }
 
   @Get(':id')

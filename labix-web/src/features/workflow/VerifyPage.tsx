@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'react-bootstrap';
 import { api, unwrap } from '../../lib/api';
 import { dateTime } from '../../lib/fmt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { ListToolbar } from '../../components/ui/ListToolbar';
+import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
-import { usePaged } from '../../lib/usePaged';
+import { useServerPaged } from '../../lib/useServerPaged';
 
 interface SampleInfo { id: string; sampleType: string; serial: string | null; collectedAt: string | null }
 
@@ -42,11 +44,7 @@ function resultCell(i: VerifyItem) {
 export function VerifyPage() {
   const qc = useQueryClient();
   const [detail, setDetail] = useState<VerifyItem | null>(null);
-  const { data, isLoading } = useQuery({
-    queryKey: ['verify-queue'],
-    queryFn: () => unwrap<VerifyItem[]>(api.get('/workflow/verify-queue')),
-  });
-  const pg = usePaged(data ?? []);
+  const list = useServerPaged<VerifyItem>(['verify-queue'], '/workflow/verify-queue');
 
   const verify = useMutation({
     mutationFn: (itemId: string) => unwrap(api.post(`/workflow/items/${itemId}/verify`)),
@@ -63,21 +61,28 @@ export function VerifyPage() {
 
   return (
     <>
-      <PageHeader title="Verification" subtitle="Approve results before they appear on reports" />
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+      <ListLayout
+        head={
+          <>
+            <PageHeader title="Verification" subtitle="Approve results before they appear on reports" />
+            <ListToolbar
+              pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+            />
+          </>
+        }
+      >
+        {list.isLoading ? (
+          <Loader />
+        ) : (
           <DataView
             columns={columns}
-            rows={pg.pageItems}
+            rows={list.items}
             rowKey={(i) => i.id}
             onRowClick={(i) => setDetail(i)}
             empty={{ icon: 'bi-patch-check', title: 'Nothing to verify', hint: 'Entered results will appear here.' }}
           />
-        </>
-      )}
+        )}
+      </ListLayout>
 
       <Drawer
         open={!!detail}

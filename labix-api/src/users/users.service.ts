@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -33,12 +33,18 @@ export class UsersService {
     return user;
   }
 
-  async findAll(tenantId: string) {
-    return this.prisma.user.findMany({
-      where: { tenantId, role: { not: Role.SUPER_ADMIN } },
-      select: { id: true, name: true, role: true, mobile: true, active: true, createdAt: true },
-      orderBy: { createdAt: 'asc' },
-    });
+  async findAll(tenantId: string, page?: number, limit?: number) {
+    const where: Prisma.UserWhereInput = { tenantId, role: { not: Role.SUPER_ADMIN } };
+    const [total, items] = await Promise.all([
+      this.prisma.user.count({ where }),
+      this.prisma.user.findMany({
+        where,
+        select: { id: true, name: true, role: true, mobile: true, active: true, createdAt: true },
+        orderBy: { createdAt: 'asc' },
+        ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
+      }),
+    ]);
+    return { items, total };
   }
 
   private async getOwned(tenantId: string, id: string) {

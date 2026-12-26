@@ -4,14 +4,16 @@ interface Props {
   search?: string;
   onSearch?: (value: string) => void;
   placeholder?: string;
-  // Filters / segmented controls rendered to the right of the search field.
+  // Filters / segmented controls rendered next to the search field.
   children?: ReactNode;
+  // Pagination control, merged into the toolbar row on the far right.
+  pagination?: ReactNode;
 }
 
 // Shared search + filter bar placed directly under the PageHeader on every list
-// screen, so search/filter placement and spacing stay identical app-wide.
-export function ListToolbar({ search, onSearch, placeholder, children }: Props) {
-  if (onSearch === undefined && !children) return null;
+// screen. Pagination lives on the same row (far right) so it stays compact.
+export function ListToolbar({ search, onSearch, placeholder, children, pagination }: Props) {
+  if (onSearch === undefined && !children && !pagination) return null;
   return (
     <div className="lx-list-toolbar">
       {onSearch !== undefined && (
@@ -23,6 +25,7 @@ export function ListToolbar({ search, onSearch, placeholder, children }: Props) 
         />
       )}
       {children && <div className="lx-list-filters">{children}</div>}
+      {pagination && <div className="lx-list-pager">{pagination}</div>}
     </div>
   );
 }

@@ -1147,16 +1147,21 @@ textarea.form-control {
   .lx-list-filters .lx-combo{flex:1 1 10rem;min-width:0}
 }
 
-/* ---------- Pagination (top of every list, above the table) ---------- */
-.lx-pagination{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem;color:var(--lx-text-muted);font-size:var(--lx-text-sm)}
-.lx-pagination-info strong{color:var(--lx-text)}
-.lx-pagination-ctrls{display:flex;align-items:center;gap:.5rem}
-.lx-pagination-size{display:inline-flex;align-items:center;gap:.375rem;margin:0}
-.lx-pagination-size select{height:34px;padding:0 .4rem;border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);background:#fff;color:var(--lx-text);font-size:var(--lx-text-sm);cursor:pointer}
-.lx-pagination-page{min-width:5.5rem;text-align:center}
-.lx-pagination-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);background:#fff;color:var(--lx-text);cursor:pointer;transition:background var(--duration-fast),border-color var(--duration-fast)}
-.lx-pagination-btn:hover:not(:disabled){background:var(--lx-teal-050);border-color:var(--lx-teal)}
-.lx-pagination-btn:disabled{opacity:.4;cursor:not-allowed}
+/* ---------- List layout: fixed header/toolbar, only the body scrolls ---------- */
+/* Fills the content area (a flex column); the body is the only scroll region. */
+.lx-list-layout{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.lx-list-head{flex:0 0 auto}
+.lx-list-body{flex:1 1 auto;min-height:0;overflow-y:auto}
+
+/* ---------- Minimal pager (merged into the toolbar row) ---------- */
+.lx-list-pager{margin-left:auto;flex:0 0 auto}
+.lx-pager{display:inline-flex;align-items:center;gap:.25rem}
+.lx-pager-size{height:32px;padding:0 .35rem;border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);background:#fff;color:var(--lx-text);font-size:var(--lx-text-xs);cursor:pointer;margin-right:.25rem}
+.lx-pager-pos{min-width:2.75rem;text-align:center;font-size:var(--lx-text-xs);color:var(--lx-text-muted);font-variant-numeric:tabular-nums}
+.lx-pager-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);background:#fff;color:var(--lx-text);cursor:pointer;transition:background var(--duration-fast),border-color var(--duration-fast)}
+.lx-pager-btn:hover:not(:disabled){background:var(--lx-teal-050);border-color:var(--lx-teal)}
+.lx-pager-btn:disabled{opacity:.4;cursor:not-allowed}
+@media (max-width:48rem){.lx-list-pager{margin-left:0}}
 
 /* ---------- Shared drawer detail body ---------- */
 .lx-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1.25rem}

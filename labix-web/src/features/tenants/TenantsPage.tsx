@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Button } from 'react-bootstrap';
-import { api, unwrap } from '../../lib/api';
 import { date } from '../../lib/fmt';
 import type { Tenant } from '../../domain/types';
+import { useServerPaged } from '../../lib/useServerPaged';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { ListToolbar } from '../../components/ui/ListToolbar';
+import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePaged } from '../../lib/usePaged';
 import { Drawer } from '../../components/ui/Drawer';
 import { TenantFormModal } from './TenantFormModal';
 import { TenantDetail } from './TenantDetail';
@@ -16,11 +16,7 @@ import { TenantDetail } from './TenantDetail';
 export function TenantsPage() {
   const [showForm, setShowForm] = useState(false);
   const [detail, setDetail] = useState<Tenant | null>(null);
-  const { data, isLoading } = useQuery({
-    queryKey: ['tenants'],
-    queryFn: () => unwrap<Tenant[]>(api.get('/tenants')),
-  });
-  const pg = usePaged(data ?? []);
+  const list = useServerPaged<Tenant>(['tenants'], '/tenants');
 
   const columns: Column<Tenant>[] = [
     {
@@ -50,29 +46,36 @@ export function TenantsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Labs"
-        subtitle="Onboard and manage diagnostic labs"
-        actions={
-          <Button onClick={() => setShowForm(true)}>
-            <i className="bi bi-plus-lg me-1" /> New Lab
-          </Button>
+      <ListLayout
+        head={
+          <>
+            <PageHeader
+              title="Labs"
+              subtitle="Onboard and manage diagnostic labs"
+              actions={
+                <Button onClick={() => setShowForm(true)}>
+                  <i className="bi bi-plus-lg me-1" /> New Lab
+                </Button>
+              }
+            />
+            <ListToolbar
+              pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+            />
+          </>
         }
-      />
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+      >
+        {list.isLoading ? (
+          <Loader />
+        ) : (
           <DataView
             columns={columns}
-            rows={pg.pageItems}
+            rows={list.items}
             rowKey={(t) => t.id}
             onRowClick={(t) => setDetail(t)}
             empty={{ icon: 'bi-building', title: 'No labs yet', hint: 'Onboard your first lab to get started.' }}
           />
-        </>
-      )}
+        )}
+      </ListLayout>
 
       <Drawer
         open={!!detail}

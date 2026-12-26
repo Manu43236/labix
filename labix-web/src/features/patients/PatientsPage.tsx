@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from 'react-bootstrap';
-import { api, unwrapPaged } from '../../lib/api';
 import { date, titleCase } from '../../lib/fmt';
 import type { Patient } from '../../domain/types';
+import { useServerPaged } from '../../lib/useServerPaged';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
 import { ListToolbar } from '../../components/ui/ListToolbar';
+import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
@@ -17,19 +17,11 @@ import { PatientFormModal } from './PatientFormModal';
 export function PatientsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
   const [showForm, setShowForm] = useState(false);
   const [detail, setDetail] = useState<Patient | null>(null);
   const [editPatient, setEditPatient] = useState<Patient | null>(null);
 
-  useEffect(() => { setPage(1); }, [search, pageSize]);
-
-  const { data, isLoading } = useQuery({
-    queryKey: ['patients', search, page, pageSize],
-    queryFn: () => unwrapPaged<Patient>(api.get('/patients', { params: { search, page, limit: pageSize } })),
-    placeholderData: keepPreviousData,
-  });
+  const list = useServerPaged<Patient>(['patients'], '/patients', { search });
 
   const columns: Column<Patient>[] = [
     { key: 'name', header: 'Patient', primary: true, render: (p) => <strong style={{ color: 'var(--lx-navy)' }}>{p.name}</strong> },
@@ -41,36 +33,39 @@ export function PatientsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Patients"
-        subtitle="Register and find patients by mobile"
-        actions={
-          <Button onClick={() => setShowForm(true)}>
-            <i className="bi bi-person-plus me-1" /> Register
-          </Button>
+      <ListLayout
+        head={
+          <>
+            <PageHeader
+              title="Patients"
+              subtitle="Register and find patients by mobile"
+              actions={
+                <Button onClick={() => setShowForm(true)}>
+                  <i className="bi bi-person-plus me-1" /> Register
+                </Button>
+              }
+            />
+            <ListToolbar
+              search={search}
+              onSearch={setSearch}
+              placeholder="Search name or mobile…"
+              pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+            />
+          </>
         }
-      />
-      <ListToolbar search={search} onSearch={setSearch} placeholder="Search name or mobile…" />
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Pagination
-            page={page}
-            pageSize={pageSize}
-            total={data?.total ?? 0}
-            onPage={setPage}
-            onPageSize={setPageSize}
-          />
+      >
+        {list.isLoading ? (
+          <Loader />
+        ) : (
           <DataView
             columns={columns}
-            rows={data?.items ?? []}
+            rows={list.items}
             rowKey={(p) => p.id}
             onRowClick={(p) => setDetail(p)}
             empty={{ icon: 'bi-people', title: 'No patients found', hint: 'Register your first patient to begin.' }}
           />
-        </>
-      )}
+        )}
+      </ListLayout>
 
       <Drawer
         open={!!detail}

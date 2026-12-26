@@ -8,8 +8,10 @@ import type { MasterTest, TestCategory } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { ListToolbar } from '../../components/ui/ListToolbar';
+import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePaged } from '../../lib/usePaged';
+import { useServerPaged } from '../../lib/useServerPaged';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
@@ -33,17 +35,14 @@ export function MasterLibraryPage() {
   const qc = useQueryClient();
   const [showTest, setShowTest] = useState(false);
   const [showCat, setShowCat] = useState(false);
+  const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<MasterTest | null>(null);
 
-  const { data: tests, isLoading } = useQuery({
-    queryKey: ['library'],
-    queryFn: () => unwrap<MasterTest[]>(api.get('/master-tests/library')),
-  });
+  const list = useServerPaged<MasterTest>(['library'], '/master-tests/library', { search });
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: () => unwrap<TestCategory[]>(api.get('/master-tests/categories')),
   });
-  const pg = usePaged(tests ?? []);
 
   const columns: Column<MasterTest>[] = [
     {
@@ -65,34 +64,44 @@ export function MasterLibraryPage() {
 
   return (
     <>
-      <PageHeader
-        title="Master Test Library"
-        subtitle="Shared catalogue — labs enable and price these for their own use"
-        actions={
+      <ListLayout
+        head={
           <>
-            <Button variant="outline-primary" onClick={() => setShowCat(true)}>
-              <i className="bi bi-folder-plus me-1" /> Category
-            </Button>
-            <Button onClick={() => setShowTest(true)}>
-              <i className="bi bi-plus-lg me-1" /> New Test
-            </Button>
+            <PageHeader
+              title="Master Test Library"
+              subtitle="Shared catalogue — labs enable and price these for their own use"
+              actions={
+                <>
+                  <Button variant="outline-primary" onClick={() => setShowCat(true)}>
+                    <i className="bi bi-folder-plus me-1" /> Category
+                  </Button>
+                  <Button onClick={() => setShowTest(true)}>
+                    <i className="bi bi-plus-lg me-1" /> New Test
+                  </Button>
+                </>
+              }
+            />
+            <ListToolbar
+              search={search}
+              onSearch={setSearch}
+              placeholder="Search test or code…"
+              pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+            />
           </>
         }
-      />
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+      >
+        {list.isLoading ? (
+          <Loader />
+        ) : (
           <DataView
             columns={columns}
-            rows={pg.pageItems}
+            rows={list.items}
             rowKey={(t) => t.id}
             onRowClick={(t) => setDetail(t)}
             empty={{ icon: 'bi-journal-medical', title: 'No tests in the library yet' }}
           />
-        </>
-      )}
+        )}
+      </ListLayout>
 
       <Drawer
         open={!!detail}

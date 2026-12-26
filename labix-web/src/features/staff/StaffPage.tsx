@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { Drawer } from '../../components/ui/Drawer';
@@ -9,10 +9,12 @@ import type { StaffUser } from '../../domain/types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { ListToolbar } from '../../components/ui/ListToolbar';
+import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
-import { usePaged } from '../../lib/usePaged';
+import { useServerPaged } from '../../lib/useServerPaged';
 
 const ROLES = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'COLLECTOR', 'TECHNICIAN', 'PATHOLOGIST'];
 
@@ -31,11 +33,7 @@ export function StaffPage() {
   const [detail, setDetail] = useState<StaffUser | null>(null);
   const [error, setError] = useState('');
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['staff'],
-    queryFn: () => unwrap<StaffUser[]>(api.get('/users')),
-  });
-  const pg = usePaged(data ?? []);
+  const list = useServerPaged<StaffUser>(['staff'], '/users');
 
   const toggle = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) => unwrap(api.patch(`/users/${id}`, { active })),
@@ -58,24 +56,31 @@ export function StaffPage() {
 
   return (
     <>
-      <PageHeader
-        title="Staff & Roles"
-        subtitle="Manage who can access your lab"
-        actions={
-          <Button onClick={() => setShowForm(true)}>
-            <i className="bi bi-person-plus me-1" /> Add Staff
-          </Button>
+      <ListLayout
+        head={
+          <>
+            <PageHeader
+              title="Staff & Roles"
+              subtitle="Manage who can access your lab"
+              actions={
+                <Button onClick={() => setShowForm(true)}>
+                  <i className="bi bi-person-plus me-1" /> Add Staff
+                </Button>
+              }
+            />
+            {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+            <ListToolbar
+              pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+            />
+          </>
         }
-      />
-      {error && <Alert variant="danger" className="py-2">{error}</Alert>}
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
-          <DataView columns={columns} rows={pg.pageItems} rowKey={(u) => u.id} onRowClick={(u) => setDetail(u)} empty={{ icon: 'bi-person', title: 'No staff yet' }} />
-        </>
-      )}
+      >
+        {list.isLoading ? (
+          <Loader />
+        ) : (
+          <DataView columns={columns} rows={list.items} rowKey={(u) => u.id} onRowClick={(u) => setDetail(u)} empty={{ icon: 'bi-person', title: 'No staff yet' }} />
+        )}
+      </ListLayout>
 
       <Drawer
         open={!!detail}

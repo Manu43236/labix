@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'react-bootstrap';
 import { api, unwrap } from '../../lib/api';
 import { dateTime } from '../../lib/fmt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { ListToolbar } from '../../components/ui/ListToolbar';
+import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePaged } from '../../lib/usePaged';
+import { useServerPaged } from '../../lib/useServerPaged';
 import { WorkflowStatusBadge } from '../../components/ui/StatusBadge';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
@@ -62,11 +64,7 @@ export function CollectionPage() {
   const [staged, setStaged] = useState<string[]>([]); // ad-hoc sample types to add
   const [newType, setNewType] = useState('');
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['collection'],
-    queryFn: () => unwrap<QueueItem[]>(api.get('/workflow/collection')),
-  });
-  const pg = usePaged(data ?? []);
+  const list = useServerPaged<QueueItem>(['collection'], '/workflow/collection');
 
   const input = (id: string) => inputs[id] ?? { at: nowLocal(), condition: 'Good', remarks: '' };
   const setInput = (id: string, patch: Partial<{ at: string; condition: string; remarks: string }>) =>
@@ -116,21 +114,28 @@ export function CollectionPage() {
 
   return (
     <>
-      <PageHeader title="Sample Collection" subtitle="Collect each required sample — partial collection is allowed" />
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+      <ListLayout
+        head={
+          <>
+            <PageHeader title="Sample Collection" subtitle="Collect each required sample — partial collection is allowed" />
+            <ListToolbar
+              pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+            />
+          </>
+        }
+      >
+        {list.isLoading ? (
+          <Loader />
+        ) : (
           <DataView
             columns={columns}
-            rows={pg.pageItems}
+            rows={list.items}
             rowKey={(i) => i.id}
             onRowClick={(i) => { setInputs({}); setStaged([]); setNewType(''); setDetail(i); }}
             empty={{ icon: 'bi-droplet', title: 'Collection queue is clear', hint: 'New orders will appear here.' }}
           />
-        </>
-      )}
+        )}
+      </ListLayout>
 
       <Drawer
         open={!!detail}

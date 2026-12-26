@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { Drawer } from '../../components/ui/Drawer';
 import { api, errMessage, unwrap } from '../../lib/api';
@@ -7,9 +7,11 @@ import { dateTime } from '../../lib/fmt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Loader } from '../../components/ui/Loader';
 import { DataView, Column } from '../../components/ui/DataView';
+import { ListToolbar } from '../../components/ui/ListToolbar';
+import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
-import { usePaged } from '../../lib/usePaged';
+import { useServerPaged } from '../../lib/useServerPaged';
 
 const RESULT_FLAGS = [
   { value: 'N', label: 'Normal' },
@@ -58,11 +60,7 @@ export function ResultsPage() {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<WorkItem | null>(null);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['worklist'],
-    queryFn: () => unwrap<WorkItem[]>(api.get('/workflow/worklist')),
-  });
-  const pg = usePaged(data ?? []);
+  const list = useServerPaged<WorkItem>(['worklist'], '/workflow/worklist');
 
   const columns: Column<WorkItem>[] = [
     { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.invoice.patient.name}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoice.number ?? i.invoice.visitNumber} · {i.invoice.patient.age}y {i.invoice.patient.gender?.[0]}</div></> },
@@ -72,21 +70,28 @@ export function ResultsPage() {
 
   return (
     <>
-      <PageHeader title="Result Entry" subtitle="Enter results for received samples" />
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Pagination page={pg.page} pageSize={pg.pageSize} total={pg.total} onPage={pg.onPage} onPageSize={pg.onPageSize} />
+      <ListLayout
+        head={
+          <>
+            <PageHeader title="Result Entry" subtitle="Enter results for received samples" />
+            <ListToolbar
+              pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+            />
+          </>
+        }
+      >
+        {list.isLoading ? (
+          <Loader />
+        ) : (
           <DataView
             columns={columns}
-            rows={pg.pageItems}
+            rows={list.items}
             rowKey={(i) => i.id}
             onRowClick={(i) => setEditing(i)}
             empty={{ icon: 'bi-clipboard-check', title: 'Worklist is clear', hint: 'Received samples will appear here.' }}
           />
-        </>
-      )}
+        )}
+      </ListLayout>
       {editing && (
         <ResultModal
           item={editing}

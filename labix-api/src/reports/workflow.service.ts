@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { WorkflowStatus } from '@prisma/client';
+import { Prisma, WorkflowStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto } from './dto';
@@ -135,16 +135,23 @@ export class WorkflowService {
   }
 
   // Items awaiting collection (COLLECTOR worklist) — those with uncollected
-  // samples. Ensures each has its sample rows materialised.
-  async collectionQueue(tenantId: string) {
-    const items = await this.prisma.invoiceItem.findMany({
-      where: { invoice: { tenantId }, status: WorkflowStatus.PENDING, cancelledAt: null },
-      select: { id: true },
-      orderBy: [{ invoice: { scheduledAt: 'asc' } }, { invoice: { createdAt: 'asc' } }],
-    });
+  // samples. Ensures each has its sample rows materialised. Optional page/limit:
+  // when limit is set, returns the page slice; the count query reflects the full
+  // queue (callers that omit limit — e.g. Lab Work tab counts — get everything).
+  async collectionQueue(tenantId: string, page?: number, limit?: number) {
+    const where: Prisma.InvoiceItemWhereInput = { invoice: { tenantId }, status: WorkflowStatus.PENDING, cancelledAt: null };
+    const [total, items] = await Promise.all([
+      this.prisma.invoiceItem.count({ where }),
+      this.prisma.invoiceItem.findMany({
+        where,
+        select: { id: true },
+        orderBy: [{ invoice: { scheduledAt: 'asc' } }, { invoice: { createdAt: 'asc' } }],
+        ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
+      }),
+    ]);
     for (const { id } of items) await this.ensureSamples(id);
     const rows = await Promise.all(items.map(({ id }) => this.itemRow(id)));
-    return rows.filter((r): r is NonNullable<typeof r> => r !== null);
+    return { items: rows.filter((r): r is NonNullable<typeof r> => r !== null), total };
   }
 
   // Collect one physical sample. Assigns a serial, records who/when/condition,
@@ -237,33 +244,45 @@ export class WorkflowService {
 
   // Items ready for result entry (TECHNICIAN worklist). Includes COLLECTED
   // (all samples in) plus the legacy RECEIVED/IN_PROGRESS states.
-  async resultWorklist(tenantId: string) {
-    return this.prisma.invoiceItem.findMany({
-      where: {
-        invoice: { tenantId },
-        status: { in: [WorkflowStatus.COLLECTED, WorkflowStatus.RECEIVED, WorkflowStatus.IN_PROGRESS] },
-        cancelledAt: null,
-      },
-      include: {
-        invoice: { select: { number: true, visitNumber: true, createdAt: true, patient: { select: { name: true, age: true, gender: true } } } },
-        masterTest: { select: { unit: true, refRangeLow: true, refRangeHigh: true, refRangeText: true } },
-        samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
-      },
-      orderBy: { invoice: { createdAt: 'asc' } },
-    });
+  async resultWorklist(tenantId: string, page?: number, limit?: number) {
+    const where: Prisma.InvoiceItemWhereInput = {
+      invoice: { tenantId },
+      status: { in: [WorkflowStatus.COLLECTED, WorkflowStatus.RECEIVED, WorkflowStatus.IN_PROGRESS] },
+      cancelledAt: null,
+    };
+    const [total, items] = await Promise.all([
+      this.prisma.invoiceItem.count({ where }),
+      this.prisma.invoiceItem.findMany({
+        where,
+        include: {
+          invoice: { select: { number: true, visitNumber: true, createdAt: true, patient: { select: { name: true, age: true, gender: true } } } },
+          masterTest: { select: { unit: true, refRangeLow: true, refRangeHigh: true, refRangeText: true } },
+          samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
+        },
+        orderBy: { invoice: { createdAt: 'asc' } },
+        ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
+      }),
+    ]);
+    return { items, total };
   }
 
   // Items awaiting verification (PATHOLOGIST worklist).
-  verifyQueue(tenantId: string) {
-    return this.prisma.invoiceItem.findMany({
-      where: { invoice: { tenantId }, status: WorkflowStatus.RESULTED, cancelledAt: null },
-      include: {
-        invoice: { select: { number: true, visitNumber: true, patient: { select: { name: true, age: true, gender: true } } } },
-        enteredBy: { select: { name: true } },
-        samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
-      },
-      orderBy: { enteredAt: 'asc' },
-    });
+  async verifyQueue(tenantId: string, page?: number, limit?: number) {
+    const where: Prisma.InvoiceItemWhereInput = { invoice: { tenantId }, status: WorkflowStatus.RESULTED, cancelledAt: null };
+    const [total, items] = await Promise.all([
+      this.prisma.invoiceItem.count({ where }),
+      this.prisma.invoiceItem.findMany({
+        where,
+        include: {
+          invoice: { select: { number: true, visitNumber: true, patient: { select: { name: true, age: true, gender: true } } } },
+          enteredBy: { select: { name: true } },
+          samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
+        },
+        orderBy: { enteredAt: 'asc' },
+        ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
+      }),
+    ]);
+    return { items, total };
   }
 
   private async transition(tenantId: string, itemId: string, to: WorkflowStatus, actorId: string, from: WorkflowStatus[]) {

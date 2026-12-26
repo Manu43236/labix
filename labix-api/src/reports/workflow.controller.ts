@@ -1,6 +1,7 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
+import { paginated } from '../common/api-response';
 import { Roles } from '../common/roles.decorator';
 import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto } from './dto';
 import { WorkflowService } from './workflow.service';
@@ -14,11 +15,20 @@ export class WorkflowController {
     return user.tenantId;
   }
 
+  // Return a bare array when no pagination is requested (keeps Lab Work tab
+  // counts and other array consumers working), or the paginated envelope when
+  // page/limit are supplied by a list screen.
+  private respond<T>(res: { items: T[]; total: number }, page?: string, limit?: string) {
+    if (!limit) return res.items;
+    return paginated(res.items, res.total, Number(page) || 1, Number(limit));
+  }
+
   // ---- Collection (COLLECTOR) ----
   @Get('collection')
   @Roles(Role.ADMIN, Role.MANAGER, Role.COLLECTOR)
-  collectionQueue(@CurrentUser() user: AuthUser) {
-    return this.workflow.collectionQueue(this.tenantOf(user));
+  async collectionQueue(@CurrentUser() user: AuthUser, @Query('page') page?: string, @Query('limit') limit?: string) {
+    const res = await this.workflow.collectionQueue(this.tenantOf(user), Number(page) || 1, limit ? Number(limit) : undefined);
+    return this.respond(res, page, limit);
   }
 
   @Post('items/:itemId/collect')
@@ -50,8 +60,9 @@ export class WorkflowController {
   // ---- Results (TECHNICIAN) ----
   @Get('worklist')
   @Roles(Role.ADMIN, Role.MANAGER, Role.TECHNICIAN)
-  worklist(@CurrentUser() user: AuthUser) {
-    return this.workflow.resultWorklist(this.tenantOf(user));
+  async worklist(@CurrentUser() user: AuthUser, @Query('page') page?: string, @Query('limit') limit?: string) {
+    const res = await this.workflow.resultWorklist(this.tenantOf(user), Number(page) || 1, limit ? Number(limit) : undefined);
+    return this.respond(res, page, limit);
   }
 
   @Put('items/:itemId/result')
@@ -63,8 +74,9 @@ export class WorkflowController {
   // ---- Verification (PATHOLOGIST) ----
   @Get('verify-queue')
   @Roles(Role.ADMIN, Role.MANAGER, Role.PATHOLOGIST)
-  verifyQueue(@CurrentUser() user: AuthUser) {
-    return this.workflow.verifyQueue(this.tenantOf(user));
+  async verifyQueue(@CurrentUser() user: AuthUser, @Query('page') page?: string, @Query('limit') limit?: string) {
+    const res = await this.workflow.verifyQueue(this.tenantOf(user), Number(page) || 1, limit ? Number(limit) : undefined);
+    return this.respond(res, page, limit);
   }
 
   @Post('items/:itemId/verify')
