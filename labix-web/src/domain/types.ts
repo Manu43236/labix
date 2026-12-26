@@ -196,6 +196,7 @@ export interface ReportData {
     enteredBy?: string | null;
     verifiedBy?: string | null;
     verifiedAt?: string | null;
+    specimens?: Array<{ sampleType: string; serial: string | null }>;
   }>;
   locked: boolean;
 }

@@ -57,6 +57,11 @@ export function ReportDocument({ data }: { data: ReportData }) {
                       <td>
                         {r.testName}
                         {r.method && <div className="lx-report-method">{r.method}</div>}
+                        {r.specimens && r.specimens.length > 0 && (
+                          <div className="lx-report-method">
+                            Specimens: {r.specimens.map((s) => `${titleCase(s.sampleType)}${s.serial ? ` ${s.serial}` : ''}`).join(', ')}
+                          </div>
+                        )}
                       </td>
                       <td className={abnormal ? 'lx-report-abnormal' : ''}>
                         {r.resultValue}

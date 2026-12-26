@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, Post, Put } from '@n
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
 import { Roles } from '../common/roles.decorator';
-import { CollectDto, CollectSampleDto, EnterResultDto } from './dto';
+import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto } from './dto';
 import { WorkflowService } from './workflow.service';
 
 @Controller('workflow')
@@ -32,6 +32,13 @@ export class WorkflowController {
   @Roles(Role.ADMIN, Role.COLLECTOR)
   collectSample(@Param('sampleId') sampleId: string, @Body() dto: CollectSampleDto, @CurrentUser() user: AuthUser) {
     return this.workflow.collectSample(this.tenantOf(user), sampleId, dto, user.sub);
+  }
+
+  // Add ad-hoc samples to a test at collection time (beyond its predefined set).
+  @Post('items/:itemId/samples')
+  @Roles(Role.ADMIN, Role.COLLECTOR)
+  addSamples(@Param('itemId') itemId: string, @Body() dto: AddSamplesDto, @CurrentUser() user: AuthUser) {
+    return this.workflow.addSamples(this.tenantOf(user), itemId, dto, user.sub);
   }
 
   @Post('items/:itemId/receive')

@@ -19,6 +19,7 @@ export class ReportsService {
             masterTest: { select: { category: { select: { name: true } }, method: true } },
             enteredBy: { select: { name: true } },
             verifiedBy: { select: { name: true } },
+            samples: { where: { collected: true }, orderBy: { createdAt: 'asc' } },
           },
         },
       },
@@ -42,6 +43,7 @@ export class ReportsService {
       enteredBy: it.enteredBy?.name ?? null,
       verifiedBy: it.verifiedBy?.name ?? null,
       verifiedAt: it.verifiedAt,
+      specimens: it.samples.map((s) => ({ sampleType: s.sampleType, serial: s.serial })),
     }));
 
     return {

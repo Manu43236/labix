@@ -1,4 +1,4 @@
-import { IsISO8601, IsNumber, IsOptional, IsString, MinLength } from 'class-validator';
+import { ArrayMinSize, IsArray, IsISO8601, IsNumber, IsOptional, IsString, MinLength } from 'class-validator';
 
 // Collector capture metadata (all optional — barcode/GPS/photo not mandatory in pilot).
 // Sent online or replayed from the offline queue; the collect endpoint is idempotent.
@@ -16,6 +16,15 @@ export class CollectSampleDto {
   @IsOptional() @IsISO8601() collectedAt?: string; // collection time, separate from invoice/entry time
   @IsOptional() @IsString() condition?: string; // Good / Haemolysed / Insufficient / Rejected / ...
   @IsOptional() @IsString() remarks?: string;
+}
+
+// Add ad-hoc samples to a test at collection time (beyond the test's predefined
+// required samples). Types are free text — e.g. BLOOD, URINE, SEMEN, a custom one.
+export class AddSamplesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsString({ each: true })
+  sampleTypes!: string[];
 }
 
 // Technician enters a result for one invoice item.

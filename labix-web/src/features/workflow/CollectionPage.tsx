@@ -42,7 +42,10 @@ interface QueueItem {
 }
 
 const CONDITIONS = ['Good', 'Haemolysed', 'Clotted', 'Insufficient', 'Lipaemic', 'Icteric', 'Rejected'].map((c) => ({ value: c, label: c }));
+// Suggestions for the ad-hoc "Add sample" control (free text / custom allowed).
+const COMMON_SAMPLE_TYPES = ['BLOOD', 'SERUM', 'PLASMA', 'URINE', 'STOOL', 'SWAB', 'SEMEN', 'SPUTUM', 'CSF', 'OTHER'];
 const sampleLabel = (s: string) => s.split('_').join(' ');
+const normType = (s: string) => s.trim().toUpperCase().replace(/\s+/g, '_');
 const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
 export function CollectionPage() {
@@ -53,6 +56,8 @@ export function CollectionPage() {
   const [inputs, setInputs] = useState<Record<string, { at: string; condition: string; remarks: string }>>({});
   const [labelSample, setLabelSample] = useState<Sample | null>(null);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [staged, setStaged] = useState<string[]>([]); // ad-hoc sample types to add
+  const [newType, setNewType] = useState('');
 
   const { data, isLoading } = useQuery({
     queryKey: ['collection'],
@@ -75,6 +80,18 @@ export function CollectionPage() {
       );
     },
     onSuccess: (row) => { setDetail(row); qc.invalidateQueries({ queryKey: ['collection'] }); },
+  });
+
+  const stageType = () => {
+    const t = normType(newType);
+    if (!t) return;
+    setStaged((s) => (s.includes(t) ? s : [...s, t]));
+    setNewType('');
+  };
+
+  const addSamples = useMutation({
+    mutationFn: () => unwrap<QueueItem>(api.post(`/workflow/items/${detail!.id}/samples`, { sampleTypes: staged })),
+    onSuccess: (row) => { setDetail(row); setStaged([]); setNewType(''); qc.invalidateQueries({ queryKey: ['collection'] }); },
   });
 
   const printLabel = (s: Sample) => {
@@ -103,7 +120,7 @@ export function CollectionPage() {
           columns={columns}
           rows={data ?? []}
           rowKey={(i) => i.id}
-          onRowClick={(i) => { setInputs({}); setDetail(i); }}
+          onRowClick={(i) => { setInputs({}); setStaged([]); setNewType(''); setDetail(i); }}
           empty={{ icon: 'bi-droplet', title: 'Collection queue is clear', hint: 'New orders will appear here.' }}
         />
       )}
@@ -202,6 +219,51 @@ export function CollectionPage() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Ad-hoc samples: add anything collected beyond the predefined set. */}
+            <div className="lx-detail-section">
+              <h3 className="lx-detail-section-title">Add sample</h3>
+              <p className="lx-page-sub">
+                Collected something beyond the predefined samples? Add it here — blood, urine, semen, swab, or a custom type.
+              </p>
+              <div className="d-flex gap-2">
+                <input
+                  list="lx-sample-types"
+                  className="form-control form-control-sm"
+                  placeholder="Type or pick a sample type"
+                  value={newType}
+                  onChange={(e) => setNewType(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); stageType(); } }}
+                />
+                <Button size="sm" variant="outline-primary" style={{ whiteSpace: 'nowrap' }} onClick={stageType} disabled={!newType.trim()}>
+                  <i className="bi bi-plus-lg me-1" /> Add type
+                </Button>
+              </div>
+              <datalist id="lx-sample-types">
+                {COMMON_SAMPLE_TYPES.map((t) => <option key={t} value={sampleLabel(t)} />)}
+              </datalist>
+              {staged.length > 0 && (
+                <>
+                  <div className="mt-2 d-flex gap-2 flex-wrap">
+                    {staged.map((t) => (
+                      <span key={t} className="lx-badge lx-badge-info">
+                        {sampleLabel(t)}
+                        <button
+                          type="button"
+                          className="btn-close btn-close-sm ms-2"
+                          style={{ fontSize: '.5rem' }}
+                          aria-label={`Remove ${sampleLabel(t)}`}
+                          onClick={() => setStaged((s) => s.filter((x) => x !== t))}
+                        />
+                      </span>
+                    ))}
+                  </div>
+                  <Button size="sm" className="mt-2" onClick={() => addSamples.mutate()} disabled={addSamples.isPending}>
+                    <i className="bi bi-droplet-half me-1" /> {addSamples.isPending ? 'Adding…' : `Add ${staged.length} sample${staged.length > 1 ? 's' : ''}`}
+                  </Button>
+                </>
+              )}
             </div>
 
             {/* Print-only tube label (shown only while printing). */}

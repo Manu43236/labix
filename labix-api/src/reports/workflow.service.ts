@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { WorkflowStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CollectDto, CollectSampleDto, EnterResultDto } from './dto';
+import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto } from './dto';
 
 // Collection → results → verification. Each lab item moves through:
 // PENDING → COLLECTED → RECEIVED → IN_PROGRESS → RESULTED → VERIFIED
@@ -199,6 +199,37 @@ export class WorkflowService {
       await this.audit.log({ userId: actorId, tenantId, action: 'WORKFLOW_COLLECTED', entity: 'InvoiceItem', entityId: itemId });
     }
 
+    return this.itemRow(itemId);
+  }
+
+  // Add ad-hoc samples to a test at collection time. Each becomes an
+  // uncollected Sample row that then collects exactly like a predefined one
+  // (own serial, condition, remarks, tube label). Keeps the item in collection
+  // (a new uncollected sample means it isn't sample-complete yet).
+  async addSamples(tenantId: string, itemId: string, dto: AddSamplesDto, actorId: string) {
+    const item = await this.getItem(tenantId, itemId);
+    if (item.cancelledAt) throw new BadRequestException('Test is cancelled');
+    if (item.status === WorkflowStatus.VERIFIED)
+      throw new BadRequestException('Cannot add samples to a verified test');
+
+    // Normalise to the predefined style (UPPER_SNAKE) so labels render uniformly.
+    const types = dto.sampleTypes
+      .map((t) => t.trim().toUpperCase().replace(/\s+/g, '_'))
+      .filter((t) => t.length > 0);
+    if (types.length === 0) throw new BadRequestException('Provide at least one sample type');
+
+    await this.ensureSamples(itemId); // materialise predefined rows first
+    await this.prisma.sample.createMany({
+      data: types.map((sampleType) => ({ invoiceItemId: itemId, sampleType })),
+    });
+    await this.audit.log({
+      userId: actorId,
+      tenantId,
+      action: 'SAMPLE_ADD',
+      entity: 'InvoiceItem',
+      entityId: itemId,
+      meta: { sampleTypes: types, invoiceId: item.invoice.id },
+    });
     return this.itemRow(itemId);
   }
 
