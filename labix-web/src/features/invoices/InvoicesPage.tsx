@@ -15,7 +15,7 @@ import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
 import { NewInvoiceModal } from './NewInvoiceModal';
 import { InvoiceDetail } from './InvoiceDetail';
 
-const FILTERS = ['', 'UNPAID', 'PARTIAL', 'PAID'] as const;
+const FILTERS = ['', 'UNPAID', 'PARTIAL', 'PAID', 'CANCELLED'] as const;
 
 export function InvoicesPage() {
   const navigate = useNavigate();

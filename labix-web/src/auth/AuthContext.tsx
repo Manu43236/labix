@@ -66,3 +66,8 @@ export function useAuth() {
 }
 
 export const isSuperAdmin = (role?: Role) => role === 'SUPER_ADMIN';
+
+// Who may cancel tests/invoices. Mirrors the API @Roles on InvoicesController —
+// Lab Technicians (and Collectors/Pathologists) cannot cancel.
+export const canCancel = (role?: Role) =>
+  role === 'ADMIN' || role === 'MANAGER' || role === 'RECEPTIONIST';

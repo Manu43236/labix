@@ -3,6 +3,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -10,6 +11,17 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentMode } from '@prisma/client';
+
+// Fixed reason list shared by test- and invoice-level cancellation. "Other"
+// expects a remark, but we don't hard-require it (front desk may be in a hurry).
+export const CANCEL_REASONS = [
+  'Patient request',
+  'Wrong test booked',
+  'Duplicate entry',
+  'Patient not fasting',
+  'Sample not given',
+  'Other',
+] as const;
 
 export class InvoiceItemInput {
   @IsString()
@@ -43,4 +55,14 @@ export class AddPaymentDto {
   @IsOptional()
   @IsString()
   reference?: string;
+}
+
+export class CancelDto {
+  @IsString()
+  @IsIn(CANCEL_REASONS as unknown as string[])
+  reason!: string;
+
+  @IsOptional()
+  @IsString()
+  remarks?: string;
 }

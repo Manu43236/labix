@@ -131,6 +131,11 @@ export interface InvoiceItem {
   refRange?: string | null;
   resultFlag?: string | null;
   resultNote?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  cancelRemarks?: string | null;
+  cancelledBy?: { name: string } | null;
+  refundAmount?: number;
 }
 
 export interface Payment {
@@ -154,6 +159,10 @@ export interface Invoice {
   balance?: number;
   status: InvoiceStatus;
   reportToken?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  cancelRemarks?: string | null;
+  cancelledBy?: { name: string } | null;
   createdAt: string;
   items: InvoiceItem[];
   payments: Payment[];

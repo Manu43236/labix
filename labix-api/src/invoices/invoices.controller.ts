@@ -3,7 +3,7 @@ import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
 import { paginated } from '../common/api-response';
 import { Roles } from '../common/roles.decorator';
-import { AddPaymentDto, CreateInvoiceDto } from './dto';
+import { AddPaymentDto, CancelDto, CreateInvoiceDto } from './dto';
 import { InvoicesService } from './invoices.service';
 
 @Controller('invoices')
@@ -49,8 +49,16 @@ export class InvoicesController {
     return this.invoices.addPayment(this.tenantOf(user), id, dto, user.sub);
   }
 
+  // Cancel the whole invoice/order. ADMIN/MANAGER/RECEPTIONIST only (controller
+  // @Roles) — Lab Technicians cannot reach this.
   @Post(':id/cancel')
-  cancel(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.invoices.cancel(this.tenantOf(user), id, user.sub);
+  cancel(@Param('id') id: string, @Body() dto: CancelDto, @CurrentUser() user: AuthUser) {
+    return this.invoices.cancel(this.tenantOf(user), id, dto, user.sub);
+  }
+
+  // Cancel a single test on an invoice.
+  @Post('items/:itemId/cancel')
+  cancelItem(@Param('itemId') itemId: string, @Body() dto: CancelDto, @CurrentUser() user: AuthUser) {
+    return this.invoices.cancelItem(this.tenantOf(user), itemId, dto, user.sub);
   }
 }

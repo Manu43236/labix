@@ -4,11 +4,13 @@ import { Link } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { api, errMessage, unwrap } from '../../lib/api';
 import { dateTime, rupees, toPaise, titleCase } from '../../lib/fmt';
-import type { Invoice } from '../../domain/types';
+import type { Invoice, InvoiceItem } from '../../domain/types';
+import { useAuth, canCancel } from '../../auth/AuthContext';
 import { Loader } from '../../components/ui/Loader';
 import { InvoiceStatusBadge, WorkflowStatusBadge } from '../../components/ui/StatusBadge';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { Drawer } from '../../components/ui/Drawer';
+import { CancelDrawer, CancelTarget } from './CancelDrawer';
 
 const PAY_MODES = [
   { value: 'CASH', label: 'Cash' },
@@ -21,8 +23,10 @@ const PAY_MODES = [
 // Self-fetching so it can be reused by the route page and the list drawer.
 export function InvoiceDetail({ id }: { id: string }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
   const [showPay, setShowPay] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
 
   const { data: inv, isLoading } = useQuery({
     queryKey: ['invoice', id],
@@ -30,19 +34,26 @@ export function InvoiceDetail({ id }: { id: string }) {
     enabled: !!id,
   });
 
-  const cancel = useMutation({
-    mutationFn: () => unwrap(api.post(`/invoices/${id}/cancel`)),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['invoice', id] });
-      qc.invalidateQueries({ queryKey: ['invoices'] });
-    },
-  });
+  const afterCancel = () => {
+    qc.invalidateQueries({ queryKey: ['invoice', id] });
+    qc.invalidateQueries({ queryKey: ['invoices'] });
+    qc.invalidateQueries({ queryKey: ['collection'] });
+    qc.invalidateQueries({ queryKey: ['worklist'] });
+    qc.invalidateQueries({ queryKey: ['verify-queue'] });
+  };
 
   if (isLoading || !inv) return <Loader />;
 
   const balance = inv.total - inv.paid;
   const paid = inv.status === 'PAID';
+  const cancelled = inv.status === 'CANCELLED';
   const reportUrl = inv.reportToken ? `${location.origin}/r/${inv.reportToken}` : '';
+
+  const mayCancel = canCancel(user?.role);
+  const activeItems = inv.items.filter((it) => !it.cancelledAt);
+  const hasVerified = activeItems.some((it) => it.status === 'VERIFIED');
+  // Preview only — the API recomputes the authoritative refund.
+  const itemRefund = (it: InvoiceItem) => Math.max(0, it.price - balance);
 
   const copyLink = async () => {
     await navigator.clipboard.writeText(reportUrl);
@@ -56,24 +67,45 @@ export function InvoiceDetail({ id }: { id: string }) {
         <Link to={`/reports/${inv.id}`} className="btn btn-sm btn-outline-primary">
           <i className="bi bi-file-earmark-medical me-1" /> Report
         </Link>
-        {inv.status !== 'PAID' && inv.status !== 'CANCELLED' && (
+        {inv.status !== 'PAID' && !cancelled && (
           <Button size="sm" onClick={() => setShowPay(true)}>
             <i className="bi bi-cash-coin me-1" /> Add Payment
           </Button>
         )}
-        {inv.paid === 0 && inv.status !== 'CANCELLED' && (
+        {mayCancel && !cancelled && !hasVerified && (
           <Button
             size="sm"
             variant="outline-danger"
-            onClick={() => {
-              if (confirm(`Cancel invoice ${inv.number}? This cannot be undone.`)) cancel.mutate();
-            }}
-            disabled={cancel.isPending}
+            onClick={() =>
+              setCancelTarget({
+                kind: 'invoice',
+                id: inv.id,
+                label: `Invoice ${inv.number}`,
+                refundPaise: inv.paid,
+                flagged: activeItems.some((it) => it.status !== 'PENDING'),
+              })
+            }
           >
-            <i className="bi bi-x-circle me-1" /> Cancel
+            <i className="bi bi-x-octagon me-1" /> Cancel Invoice
           </Button>
         )}
+        {mayCancel && !cancelled && hasVerified && (
+          <span className="lx-page-sub align-self-center">
+            <i className="bi bi-lock-fill text-warning me-1" /> A verified test locks this invoice from cancellation.
+          </span>
+        )}
       </div>
+
+      {cancelled && (
+        <Alert variant="secondary" className="py-2">
+          <i className="bi bi-x-octagon me-1" />
+          <strong>Cancelled</strong>
+          {inv.cancelReason ? ` — ${inv.cancelReason}` : ''}
+          {inv.cancelRemarks ? ` (${inv.cancelRemarks})` : ''}
+          {inv.cancelledBy?.name ? ` · by ${inv.cancelledBy.name}` : ''}
+          {inv.cancelledAt ? ` · ${dateTime(inv.cancelledAt)}` : ''}
+        </Alert>
+      )}
 
       <div className="row g-3">
         <div className="col-12 col-lg-8">
@@ -94,16 +126,51 @@ export function InvoiceDetail({ id }: { id: string }) {
           <div className="lx-card" style={{ overflow: 'hidden' }}>
             <table className="lx-table">
               <thead>
-                <tr><th>Test</th><th>Stage</th><th className="text-end">Price</th></tr>
+                <tr><th>Test</th><th>Stage</th><th className="text-end">Price</th><th aria-label="Actions" /></tr>
               </thead>
               <tbody>
-                {inv.items.map((it) => (
-                  <tr key={it.id}>
-                    <td><strong>{it.testName}</strong></td>
-                    <td><WorkflowStatusBadge status={it.status} /></td>
-                    <td className="text-end">{rupees(it.price)}</td>
-                  </tr>
-                ))}
+                {inv.items.map((it) => {
+                  const itCancelled = !!it.cancelledAt;
+                  return (
+                    <tr key={it.id} style={itCancelled ? { opacity: 0.6 } : undefined}>
+                      <td>
+                        <strong style={itCancelled ? { textDecoration: 'line-through' } : undefined}>{it.testName}</strong>
+                        {itCancelled && (
+                          <div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>
+                            {it.cancelReason}
+                            {it.cancelRemarks ? ` — ${it.cancelRemarks}` : ''}
+                            {it.cancelledBy?.name ? ` · ${it.cancelledBy.name}` : ''}
+                            {it.cancelledAt ? ` · ${dateTime(it.cancelledAt)}` : ''}
+                            {it.refundAmount ? ` · refund ${rupees(it.refundAmount)}` : ''}
+                          </div>
+                        )}
+                      </td>
+                      <td>{itCancelled ? <span className="lx-badge lx-badge-muted">Cancelled</span> : <WorkflowStatusBadge status={it.status} />}</td>
+                      <td className="text-end" style={itCancelled ? { textDecoration: 'line-through' } : undefined}>{rupees(it.price)}</td>
+                      <td className="text-end">
+                        {mayCancel && !cancelled && !itCancelled && it.status !== 'VERIFIED' && (
+                          <button
+                            type="button"
+                            className="lx-icon-btn danger"
+                            title="Cancel this test"
+                            aria-label={`Cancel ${it.testName}`}
+                            onClick={() =>
+                              setCancelTarget({
+                                kind: 'item',
+                                id: it.id,
+                                label: it.testName,
+                                refundPaise: itemRefund(it),
+                                flagged: it.status !== 'PENDING',
+                              })
+                            }
+                          >
+                            <i className="bi bi-x-circle" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -120,7 +187,9 @@ export function InvoiceDetail({ id }: { id: string }) {
             <div className="d-flex justify-content-between py-1"><span className="text-muted">Paid</span><span style={{ color: 'var(--lx-success)' }}>{rupees(inv.paid)}</span></div>
             <div className="d-flex justify-content-between py-1">
               <strong>Balance</strong>
-              <strong style={{ color: balance > 0 ? 'var(--lx-danger)' : 'var(--lx-success)' }}>{rupees(balance)}</strong>
+              <strong style={{ color: !cancelled && balance > 0 ? 'var(--lx-danger)' : 'var(--lx-success)' }}>
+                {rupees(cancelled ? 0 : balance)}
+              </strong>
             </div>
           </div>
 
@@ -129,7 +198,11 @@ export function InvoiceDetail({ id }: { id: string }) {
             <h6 style={{ fontWeight: 700, color: 'var(--lx-navy)' }}>
               <i className="bi bi-link-45deg me-1" /> Report Link
             </h6>
-            {paid && reportUrl ? (
+            {cancelled ? (
+              <p className="lx-page-sub mb-0">
+                <i className="bi bi-x-octagon text-muted me-1" /> Report unavailable — this invoice is cancelled.
+              </p>
+            ) : paid && reportUrl ? (
               <>
                 <p className="lx-page-sub mb-2">
                   <i className="bi bi-unlock-fill text-success me-1" /> Unlocked — invoice fully paid.
@@ -158,21 +231,27 @@ export function InvoiceDetail({ id }: { id: string }) {
             {inv.payments.length === 0 ? (
               <p className="lx-page-sub mb-0">No payments recorded.</p>
             ) : (
-              inv.payments.map((p) => (
-                <div key={p.id} className="d-flex justify-content-between py-1" style={{ fontSize: 'var(--lx-text-sm)' }}>
-                  <span>
-                    <span className="lx-badge lx-badge-info me-1">{titleCase(p.mode)}</span>
-                    <span className="text-muted">{dateTime(p.createdAt)}</span>
-                  </span>
-                  <strong>{rupees(p.amount)}</strong>
-                </div>
-              ))
+              inv.payments.map((p) => {
+                const refund = p.amount < 0;
+                return (
+                  <div key={p.id} className="d-flex justify-content-between py-1" style={{ fontSize: 'var(--lx-text-sm)' }}>
+                    <span>
+                      <span className={`lx-badge me-1 ${refund ? 'lx-badge-danger' : 'lx-badge-info'}`}>{refund ? 'Refund' : titleCase(p.mode)}</span>
+                      <span className="text-muted">{dateTime(p.createdAt)}</span>
+                    </span>
+                    <strong style={refund ? { color: 'var(--lx-danger)' } : undefined}>
+                      {refund ? `−${rupees(-p.amount)}` : rupees(p.amount)}
+                    </strong>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>
       </div>
 
       <AddPaymentModal show={showPay} onClose={() => setShowPay(false)} invoiceId={inv.id} balance={balance} />
+      <CancelDrawer target={cancelTarget} onClose={() => setCancelTarget(null)} onDone={afterCancel} />
     </>
   );
 }

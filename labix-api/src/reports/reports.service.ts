@@ -14,6 +14,7 @@ export class ReportsService {
         tenant: { select: { name: true, code: true, phone: true, email: true, address: true, city: true } },
         patient: { select: { name: true, mobile: true, gender: true, age: true } },
         items: {
+          where: { cancelledAt: null }, // cancelled tests never appear on a report
           include: {
             masterTest: { select: { category: { select: { name: true } }, method: true } },
             enteredBy: { select: { name: true } },
@@ -23,6 +24,8 @@ export class ReportsService {
       },
     });
     if (!invoice) throw new NotFoundException('Report not found');
+    if (invoice.status === InvoiceStatus.CANCELLED)
+      throw new NotFoundException('Report unavailable — this invoice is cancelled');
 
     const paid = invoice.status === InvoiceStatus.PAID;
     const items = invoice.items.map((it) => ({

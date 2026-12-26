@@ -33,7 +33,7 @@ export class AnalyticsService {
       }),
       this.prisma.invoiceItem.groupBy({
         by: ['status'],
-        where: { invoice: { tenantId } },
+        where: { invoice: { tenantId }, cancelledAt: null },
         _count: true,
       }),
       this.prisma.invoice.findMany({

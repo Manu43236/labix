@@ -102,6 +102,7 @@ export class WorkflowService {
     return {
       id: it.id,
       testName: it.testName,
+      price: it.price,
       sampleType: it.masterTest.sampleType, // legacy single (mobile)
       status: it.status,
       barcode: it.barcode,
@@ -135,7 +136,7 @@ export class WorkflowService {
   // samples. Ensures each has its sample rows materialised.
   async collectionQueue(tenantId: string) {
     const items = await this.prisma.invoiceItem.findMany({
-      where: { invoice: { tenantId }, status: WorkflowStatus.PENDING },
+      where: { invoice: { tenantId }, status: WorkflowStatus.PENDING, cancelledAt: null },
       select: { id: true },
       orderBy: [{ invoice: { scheduledAt: 'asc' } }, { invoice: { createdAt: 'asc' } }],
     });
@@ -208,6 +209,7 @@ export class WorkflowService {
       where: {
         invoice: { tenantId },
         status: { in: [WorkflowStatus.COLLECTED, WorkflowStatus.RECEIVED, WorkflowStatus.IN_PROGRESS] },
+        cancelledAt: null,
       },
       include: {
         invoice: { select: { number: true, createdAt: true, patient: { select: { name: true, age: true, gender: true } } } },
@@ -221,7 +223,7 @@ export class WorkflowService {
   // Items awaiting verification (PATHOLOGIST worklist).
   verifyQueue(tenantId: string) {
     return this.prisma.invoiceItem.findMany({
-      where: { invoice: { tenantId }, status: WorkflowStatus.RESULTED },
+      where: { invoice: { tenantId }, status: WorkflowStatus.RESULTED, cancelledAt: null },
       include: {
         invoice: { select: { number: true, patient: { select: { name: true, age: true, gender: true } } } },
         enteredBy: { select: { name: true } },

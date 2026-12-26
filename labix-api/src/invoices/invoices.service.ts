@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InvoiceStatus, Prisma } from '@prisma/client';
+import { InvoiceStatus, PaymentMode, Prisma, WorkflowStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { AddPaymentDto, CreateInvoiceDto } from './dto';
+import { AddPaymentDto, CancelDto, CreateInvoiceDto } from './dto';
+import { activeTotals, refundFor, statusFor } from './cancel-math';
 
 @Injectable()
 export class InvoicesService {
@@ -72,9 +73,10 @@ export class InvoicesService {
 
   private detailInclude = {
     patient: { select: { id: true, name: true, mobile: true, gender: true, age: true } },
-    items: true,
+    items: { include: { cancelledBy: { select: { name: true } } } },
     payments: { orderBy: { createdAt: 'asc' as const }, include: { receivedBy: { select: { name: true } } } },
     createdBy: { select: { name: true } },
+    cancelledBy: { select: { name: true } },
   };
 
   async findAll(
@@ -145,12 +147,163 @@ export class InvoicesService {
     return this.findOne(tenantId, id);
   }
 
-  async cancel(tenantId: string, id: string, actorId: string) {
-    const invoice = await this.prisma.invoice.findFirst({ where: { id, tenantId } });
+  // ---- Cancellation ----
+  //
+  // Stage rules (enforced here AND surfaced in the UI):
+  //  • A VERIFIED test (report released) can never be cancelled.
+  //  • PENDING (no sample yet) cancels cleanly.
+  //  • Anything between — sample collected / received / in progress / resulted —
+  //    is allowed but flagged (flaggedSampleCollected in the audit meta), since a
+  //    physical sample already exists and may need disposal.
+  // Money: a cancelled test's amount is excluded from the invoice total; if the
+  // patient had paid for it, the overpayment is refunded (a negative Payment row
+  // so it stays in payment history and nets out of revenue).
+
+  private readonly refundMode = PaymentMode.CASH;
+
+  // Cancel a single test on an invoice.
+  async cancelItem(tenantId: string, itemId: string, dto: CancelDto, actorId: string) {
+    const item = await this.prisma.invoiceItem.findFirst({
+      where: { id: itemId, invoice: { tenantId } },
+      include: { invoice: { include: { items: true } } },
+    });
+    if (!item) throw new NotFoundException('Test item not found');
+    const invoice = item.invoice;
+    if (invoice.status === InvoiceStatus.CANCELLED) throw new BadRequestException('Invoice is already cancelled');
+    if (item.cancelledAt) throw new BadRequestException('Test is already cancelled');
+    if (item.status === WorkflowStatus.VERIFIED)
+      throw new BadRequestException('A verified test cannot be cancelled — its report is already released');
+
+    const flaggedSampleCollected = item.status !== WorkflowStatus.PENDING;
+
+    // Project the invoice with this item removed, then refund any overpayment.
+    const projected = invoice.items.map((i) => (i.id === itemId ? { ...i, cancelledAt: new Date() } : i));
+    const { subtotal, discount, total } = activeTotals(projected, invoice.discount);
+    const anyActive = projected.some((i) => !i.cancelledAt);
+    const refund = refundFor(invoice.paid, total);
+    const newPaid = invoice.paid - refund;
+    const status = statusFor(total, newPaid, anyActive);
+
+    const now = new Date();
+    const tx: Prisma.PrismaPromise<unknown>[] = [
+      this.prisma.invoiceItem.update({
+        where: { id: itemId },
+        data: {
+          cancelledAt: now,
+          cancelledById: actorId,
+          cancelReason: dto.reason,
+          cancelRemarks: dto.remarks,
+          refundAmount: refund,
+        },
+      }),
+      this.prisma.invoice.update({
+        where: { id: invoice.id },
+        data: {
+          subtotal,
+          discount,
+          total,
+          paid: newPaid,
+          status,
+          ...(anyActive
+            ? {}
+            : {
+                cancelledAt: now,
+                cancelledById: actorId,
+                cancelReason: dto.reason,
+                cancelRemarks: dto.remarks,
+              }),
+        },
+      }),
+    ];
+    if (refund > 0) tx.push(this.refundPayment(invoice.id, refund, dto.reason, item.testName, actorId));
+    await this.prisma.$transaction(tx);
+
+    await this.audit.log({
+      userId: actorId,
+      tenantId,
+      action: 'INVOICE_ITEM_CANCEL',
+      entity: 'InvoiceItem',
+      entityId: itemId,
+      meta: {
+        invoiceNumber: invoice.number,
+        testName: item.testName,
+        reason: dto.reason,
+        remarks: dto.remarks ?? null,
+        refund,
+        flaggedSampleCollected,
+        priorStatus: item.status,
+        invoiceCancelled: !anyActive,
+      },
+    });
+    return this.findOne(tenantId, invoice.id);
+  }
+
+  // Cancel the whole invoice (void every remaining test, refund everything paid).
+  async cancel(tenantId: string, id: string, dto: CancelDto, actorId: string) {
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { id, tenantId },
+      include: { items: true },
+    });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    if (invoice.paid > 0) throw new BadRequestException('Cannot cancel an invoice with payments');
-    await this.prisma.invoice.update({ where: { id }, data: { status: InvoiceStatus.CANCELLED } });
-    await this.audit.log({ userId: actorId, tenantId, action: 'INVOICE_CANCEL', entity: 'Invoice', entityId: id });
+    if (invoice.status === InvoiceStatus.CANCELLED) throw new BadRequestException('Invoice is already cancelled');
+
+    const active = invoice.items.filter((i) => !i.cancelledAt);
+    if (active.some((i) => i.status === WorkflowStatus.VERIFIED))
+      throw new BadRequestException('Invoice has a verified test — its report is released and it cannot be cancelled');
+
+    const flaggedSampleCollected = active.some((i) => i.status !== WorkflowStatus.PENDING);
+    const refund = invoice.paid; // full paid amount is refunded
+    const now = new Date();
+
+    const tx: Prisma.PrismaPromise<unknown>[] = [
+      this.prisma.invoiceItem.updateMany({
+        where: { invoiceId: id, cancelledAt: null },
+        data: { cancelledAt: now, cancelledById: actorId, cancelReason: dto.reason, cancelRemarks: dto.remarks },
+      }),
+      this.prisma.invoice.update({
+        where: { id },
+        data: {
+          status: InvoiceStatus.CANCELLED,
+          paid: invoice.paid - refund,
+          cancelledAt: now,
+          cancelledById: actorId,
+          cancelReason: dto.reason,
+          cancelRemarks: dto.remarks,
+        },
+      }),
+    ];
+    if (refund > 0) tx.push(this.refundPayment(id, refund, dto.reason, `Invoice ${invoice.number}`, actorId));
+    await this.prisma.$transaction(tx);
+
+    await this.audit.log({
+      userId: actorId,
+      tenantId,
+      action: 'INVOICE_CANCEL',
+      entity: 'Invoice',
+      entityId: id,
+      meta: {
+        invoiceNumber: invoice.number,
+        reason: dto.reason,
+        remarks: dto.remarks ?? null,
+        refund,
+        testsCancelled: active.length,
+        flaggedSampleCollected,
+      },
+    });
     return this.findOne(tenantId, id);
+  }
+
+  // A refund is a negative payment: it stays in the visible payment history and
+  // nets out of `paid`, so revenue/analytics exclude the refunded amount.
+  private refundPayment(invoiceId: string, amount: number, reason: string, label: string, actorId: string) {
+    return this.prisma.payment.create({
+      data: {
+        invoiceId,
+        amount: -amount,
+        mode: this.refundMode,
+        reference: `Refund — ${label} (${reason})`,
+        receivedById: actorId,
+      },
+    });
   }
 }

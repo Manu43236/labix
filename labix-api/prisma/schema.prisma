@@ -100,9 +100,11 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  invoicesCreated  Invoice[]      @relation("InvoiceCreatedBy")
+  invoicesCreated   Invoice[]     @relation("InvoiceCreatedBy")
+  invoicesCancelled Invoice[]     @relation("InvoiceCancelledBy")
   resultsEntered   InvoiceItem[]  @relation("ResultEnteredBy")
   resultsVerified  InvoiceItem[]  @relation("ResultVerifiedBy")
+  itemsCancelled   InvoiceItem[]  @relation("ItemCancelledBy")
   samplesCollected Sample[]       @relation("SampleCollectedBy")
   payments         Payment[]
   auditLogs       AuditLog[]
@@ -234,6 +236,12 @@ model Invoice {
   paid        Int           @default(0)
   status      InvoiceStatus @default(UNPAID)
   reportToken String?       @unique // shareable report link token, usable only when PAID
+  // Full-invoice cancellation (void). Per-test cancellation lives on InvoiceItem.
+  cancelledAt   DateTime?
+  cancelledById String?
+  cancelledBy   User?       @relation("InvoiceCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  cancelReason  String?
+  cancelRemarks String?     @db.Text
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -254,6 +262,16 @@ model InvoiceItem {
   testName     String // snapshot at order time
   price        Int // paise, snapshot
   status       WorkflowStatus @default(PENDING)
+
+  // Per-test cancellation. cancelledAt != null means this test is voided: it
+  // drops out of every workflow queue, the report, and revenue. The prior
+  // workflow status is preserved (not overwritten) for audit.
+  cancelledAt   DateTime?
+  cancelledById String?
+  cancelledBy   User?      @relation("ItemCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  cancelReason  String?
+  cancelRemarks String?    @db.Text
+  refundAmount  Int        @default(0) // paise refunded for this test's cancellation
 
   // Collection capture (filled by the Collector, possibly offline then synced)
   barcode           String?

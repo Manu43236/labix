@@ -10,6 +10,8 @@ import { WorkflowStatusBadge } from '../../components/ui/StatusBadge';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { useAuth, canCancel } from '../../auth/AuthContext';
+import { CancelDrawer, CancelTarget } from '../invoices/CancelDrawer';
 
 interface Sample {
   id: string;
@@ -25,10 +27,12 @@ interface Sample {
 interface QueueItem {
   id: string;
   testName: string;
+  price: number;
   status: 'PENDING' | 'COLLECTED';
   sampleType?: string | null;
   invoiceNumber: string;
   invoiceCreatedAt?: string;
+  balance: number;
   patientName: string;
   patientMobile: string;
   samplesTotal: number;
@@ -43,9 +47,12 @@ const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.g
 
 export function CollectionPage() {
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const mayCancel = canCancel(user?.role);
   const [detail, setDetail] = useState<QueueItem | null>(null);
   const [inputs, setInputs] = useState<Record<string, { at: string; condition: string; remarks: string }>>({});
   const [labelSample, setLabelSample] = useState<Sample | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['collection'],
@@ -107,6 +114,27 @@ export function CollectionPage() {
         width={620}
         icon="bi-droplet-half"
         title={detail?.testName ?? ''}
+        actions={
+          mayCancel && detail ? (
+            <button
+              type="button"
+              className="lx-icon-btn danger"
+              title="Cancel this test"
+              aria-label={`Cancel ${detail.testName}`}
+              onClick={() =>
+                setCancelTarget({
+                  kind: 'item',
+                  id: detail.id,
+                  label: detail.testName,
+                  refundPaise: Math.max(0, detail.price - detail.balance),
+                  flagged: detail.samplesCollected > 0,
+                })
+              }
+            >
+              <i className="bi bi-x-circle" />
+            </button>
+          ) : null
+        }
       >
         {detail && (
           <>
@@ -190,6 +218,17 @@ export function CollectionPage() {
           </>
         )}
       </Drawer>
+
+      <CancelDrawer
+        target={cancelTarget}
+        onClose={() => setCancelTarget(null)}
+        onDone={() => {
+          setCancelTarget(null);
+          setDetail(null);
+          qc.invalidateQueries({ queryKey: ['collection'] });
+          qc.invalidateQueries({ queryKey: ['invoices'] });
+        }}
+      />
     </>
   );
 }
