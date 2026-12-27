@@ -12,6 +12,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { Drawer } from '../../components/ui/Drawer';
 import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { useServerPaged } from '../../lib/useServerPaged';
+import { SendBackDrawer, ItemTarget } from './WorkflowActions';
 
 interface SampleInfo { id: string; sampleType: string; serial: string | null; collectedAt: string | null }
 
@@ -44,6 +45,7 @@ function resultCell(i: VerifyItem) {
 export function VerifyPage() {
   const qc = useQueryClient();
   const [detail, setDetail] = useState<VerifyItem | null>(null);
+  const [backTarget, setBackTarget] = useState<ItemTarget | null>(null);
   const list = useServerPaged<VerifyItem>(['verify-queue'], '/workflow/verify-queue');
 
   const verify = useMutation({
@@ -91,9 +93,14 @@ export function VerifyPage() {
         title={detail?.testName ?? ''}
         footer={
           detail ? (
-            <Button variant="outline-primary" onClick={() => verify.mutate(detail.id)} disabled={verify.isPending}>
-              <i className="bi bi-patch-check me-1" /> {verify.isPending ? 'Verifying…' : 'Verify Result'}
-            </Button>
+            <>
+              <Button variant="light" className="border" onClick={() => { setBackTarget({ id: detail.id, label: detail.testName }); setDetail(null); }} title="Return to Collection">
+                <i className="bi bi-arrow-counterclockwise me-1" /> Send back
+              </Button>
+              <Button variant="outline-primary" onClick={() => verify.mutate(detail.id)} disabled={verify.isPending}>
+                <i className="bi bi-patch-check me-1" /> {verify.isPending ? 'Verifying…' : 'Verify Result'}
+              </Button>
+            </>
           ) : null
         }
       >
@@ -119,6 +126,12 @@ export function VerifyPage() {
           </DetailGrid>
         )}
       </Drawer>
+
+      <SendBackDrawer
+        target={backTarget}
+        onClose={() => setBackTarget(null)}
+        onDone={() => qc.invalidateQueries({ queryKey: ['verify-queue'] })}
+      />
     </>
   );
 }

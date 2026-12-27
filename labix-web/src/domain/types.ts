@@ -103,6 +103,7 @@ export type PatientRelation = 'SELF' | 'WIFE' | 'HUSBAND' | 'SON' | 'DAUGHTER' |
 
 export interface Patient {
   id: string;
+  number?: string | null; // PT-<lab>-<seq>
   name: string;
   mobile: string;
   relation: PatientRelation;
@@ -118,6 +119,7 @@ export interface InvoiceSummary {
   id: string;
   visitNumber: string | null;
   number: string | null; // invoice no., null until first payment
+  reportNumber?: string | null; // REP-<lab>-<seq>, null until first verification
   total: number;
   paid: number;
   status: InvoiceStatus;
@@ -155,6 +157,7 @@ export interface Invoice {
   id: string;
   visitNumber: string | null; // always set by the API from creation
   number: string | null; // invoice no., null until first payment
+  reportNumber?: string | null; // REP-<lab>-<seq>, null until first verification
   patientId: string;
   patient: { id?: string; name: string; mobile: string; gender?: Gender; age?: number };
   subtotal: number;
@@ -178,7 +181,9 @@ export interface Invoice {
 export interface ReportData {
   invoice: {
     id: string;
-    number: string;
+    reportNumber?: string | null; // REP-<lab>-<seq>
+    number: string | null; // invoice no., null until first payment
+    visitNumber?: string | null;
     date: string;
     status: InvoiceStatus;
     total: number;

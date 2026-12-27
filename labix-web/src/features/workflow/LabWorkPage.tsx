@@ -18,7 +18,8 @@ interface Stage {
   Component: ComponentType;
 }
 
-const ALL_TENANT: Role[] = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'COLLECTOR', 'TECHNICIAN', 'PATHOLOGIST'];
+// Reports access mirrors the /reports endpoint roles (COLLECTOR excluded).
+const REPORT_ROLES: Role[] = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'TECHNICIAN', 'PATHOLOGIST'];
 
 // Flow order: Collection → Result Entry → Verification → Reports. Role access
 // mirrors the previous per-item nav roles exactly, so nobody gains a stage.
@@ -26,7 +27,7 @@ const STAGES: Stage[] = [
   { key: 'collection', label: 'Collection', icon: 'bi-droplet-half', roles: ['ADMIN', 'MANAGER', 'COLLECTOR'], Component: CollectionPage },
   { key: 'results', label: 'Result Entry', icon: 'bi-clipboard-pulse', roles: ['ADMIN', 'MANAGER', 'TECHNICIAN'], Component: ResultsPage },
   { key: 'verify', label: 'Verification', icon: 'bi-patch-check', roles: ['ADMIN', 'MANAGER', 'PATHOLOGIST'], Component: VerifyPage },
-  { key: 'reports', label: 'Reports', icon: 'bi-file-earmark-medical', roles: ALL_TENANT, Component: ReportsListPage },
+  { key: 'reports', label: 'Reports', icon: 'bi-file-earmark-medical', roles: REPORT_ROLES, Component: ReportsListPage },
 ];
 
 // Each role's default tab = their main stage.
@@ -53,7 +54,9 @@ export function LabWorkPage() {
   const collectionQ = useQuery({ queryKey: ['collection'], queryFn: () => unwrap<unknown[]>(api.get('/workflow/collection')), enabled: can('collection') });
   const worklistQ = useQuery({ queryKey: ['worklist'], queryFn: () => unwrap<unknown[]>(api.get('/workflow/worklist')), enabled: can('results') });
   const verifyQ = useQuery({ queryKey: ['verify-queue'], queryFn: () => unwrap<unknown[]>(api.get('/workflow/verify-queue')), enabled: can('verify') });
-  const reportsQ = useQuery({ queryKey: ['report-invoices', '', 1, 25], queryFn: () => unwrapPaged(api.get('/invoices', { params: { search: '', page: 1, limit: 25, invoiced: 'true' } })), enabled: can('reports') });
+  // Reports badge shares the /reports filter so the count matches the list total.
+  // Key prefixed 'reports' so list invalidations refresh it too.
+  const reportsQ = useQuery({ queryKey: ['reports', 'count'], queryFn: () => unwrapPaged(api.get('/reports', { params: { page: 1, limit: 1 } })), enabled: can('reports') });
 
   const counts: Record<string, number | undefined> = {
     collection: collectionQ.data?.length,

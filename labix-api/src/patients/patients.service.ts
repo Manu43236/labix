@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { NumberService } from '../common/number.service';
 import { CreatePatientDto, UpdatePatientDto } from './dto';
 import { findLikelyDuplicate } from './dedup';
 
@@ -10,6 +11,7 @@ export class PatientsService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private numbers: NumberService,
   ) {}
 
   async create(tenantId: string, dto: CreatePatientDto, actorId: string) {
@@ -26,7 +28,9 @@ export class PatientsService {
         );
       }
     }
-    const patient = await this.prisma.patient.create({ data: { tenantId, ...data } });
+    const labNumber = await this.numbers.labNumberFor(tenantId);
+    const number = await this.numbers.assign('PATIENT', tenantId, labNumber);
+    const patient = await this.prisma.patient.create({ data: { tenantId, number, ...data } });
     await this.audit.log({ userId: actorId, tenantId, action: 'PATIENT_CREATE', entity: 'Patient', entityId: patient.id });
     return patient;
   }
@@ -43,7 +47,11 @@ export class PatientsService {
   async findAll(tenantId: string, search: string | undefined, page: number, limit: number) {
     const where: Prisma.PatientWhereInput = { tenantId };
     if (search) {
-      where.OR = [{ name: { contains: search } }, { mobile: { contains: search } }];
+      where.OR = [
+        { name: { contains: search } },
+        { mobile: { contains: search } },
+        { number: { contains: search } },
+      ];
     }
     const [items, total] = await Promise.all([
       this.prisma.patient.findMany({
@@ -63,7 +71,7 @@ export class PatientsService {
       include: {
         invoices: {
           orderBy: { createdAt: 'desc' },
-          select: { id: true, number: true, visitNumber: true, total: true, paid: true, status: true, createdAt: true },
+          select: { id: true, number: true, visitNumber: true, reportNumber: true, total: true, paid: true, status: true, createdAt: true },
         },
       },
     });

@@ -23,7 +23,8 @@ export function ReportDocument({ data }: { data: ReportData }) {
           </div>
         </div>
         <div className="lx-report-meta">
-          <div><span>Report No.</span><strong>{invoice.number}</strong></div>
+          <div><span>Report No.</span><strong>{invoice.reportNumber ?? invoice.visitNumber ?? '—'}</strong></div>
+          {invoice.number && <div><span>Invoice No.</span><strong>{invoice.number}</strong></div>}
           <div><span>Date</span><strong>{date(invoice.date)}</strong></div>
         </div>
       </header>

@@ -9,19 +9,25 @@ import { ListToolbar } from '../../components/ui/ListToolbar';
 import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
 import { Drawer } from '../../components/ui/Drawer';
+import { MultiSelect } from '../../components/ui/MultiSelect';
 import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
 import { InvoiceDetail } from './InvoiceDetail';
 
-const FILTERS = ['', 'UNPAID', 'PARTIAL', 'PAID', 'CANCELLED'] as const;
+const STATUS_OPTIONS = [
+  { value: 'UNPAID', label: 'Unpaid' },
+  { value: 'PARTIAL', label: 'Partial' },
+  { value: 'PAID', label: 'Paid' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
 
 // Invoices = visits that have an invoice number (payment made), plus cancelled
 // invoices. Unpaid visits with no invoice live on the Visits screen.
 export function InvoicesPage() {
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<string>('');
+  const [status, setStatus] = useState<string[]>([]);
   const [detail, setDetail] = useState<Invoice | null>(null);
 
-  const list = useServerPaged<Invoice>(['invoices'], '/invoices', { search, status, invoiced: 'true' });
+  const list = useServerPaged<Invoice>(['invoices'], '/invoices', { search, status: status.join(','), invoiced: 'true' });
 
   const columns: Column<Invoice>[] = [
     {
@@ -55,13 +61,13 @@ export function InvoicesPage() {
               placeholder="Search invoice or patient…"
               pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
             >
-              <div className="lx-segment">
-                {FILTERS.map((f) => (
-                  <button key={f || 'all'} className={status === f ? 'active' : ''} onClick={() => setStatus(f)}>
-                    {f ? f.charAt(0) + f.slice(1).toLowerCase() : 'All'}
-                  </button>
-                ))}
-              </div>
+              <MultiSelect
+                value={status}
+                onChange={setStatus}
+                options={STATUS_OPTIONS}
+                allLabel="All statuses"
+                noun="statuses"
+              />
             </ListToolbar>
           </>
         }

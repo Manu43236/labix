@@ -18,13 +18,23 @@ export class CollectSampleDto {
   @IsOptional() @IsString() remarks?: string;
 }
 
-// Add ad-hoc samples to a test at collection time (beyond the test's predefined
-// required samples). Types are free text — e.g. BLOOD, URINE, SEMEN, a custom one.
+// Add ad-hoc samples to a test (beyond its predefined required samples), at
+// collection time or afterwards. Types are free text — e.g. BLOOD, URINE, SEMEN.
 export class AddSamplesDto {
   @IsArray()
   @ArrayMinSize(1)
   @IsString({ each: true })
   sampleTypes!: string[];
+
+  // Why a sample was added after collection (re-draw, missed, second urine …).
+  @IsOptional() @IsString() reason?: string;
+}
+
+// Send a test back to Collection (sample rejected / re-draw needed).
+export class SendBackDto {
+  @IsString()
+  @MinLength(2)
+  reason!: string;
 }
 
 // Technician enters a result for one invoice item.

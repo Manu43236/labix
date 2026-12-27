@@ -33,6 +33,7 @@ export function PatientsPage() {
         <>
           <strong style={{ color: 'var(--lx-navy)' }}>{p.name}</strong>
           <span className="lx-badge lx-badge-muted ms-2">{relationLabel(p.relation)}</span>
+          {p.number && <div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{p.number}</div>}
         </>
       ),
     },
@@ -59,7 +60,7 @@ export function PatientsPage() {
             <ListToolbar
               search={search}
               onSearch={setSearch}
-              placeholder="Search name or mobile…"
+              placeholder="Search name, mobile or patient ID…"
               pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
             />
           </>
@@ -100,6 +101,7 @@ export function PatientsPage() {
       >
         {detail && (
           <DetailGrid>
+            <DetailField label="Patient ID">{detail.number || '—'}</DetailField>
             <DetailField label="Mobile">{detail.mobile}</DetailField>
             <DetailField label="Relation">{relationLabel(detail.relation)}</DetailField>
             <DetailField label="Gender">{titleCase(detail.gender)}</DetailField>

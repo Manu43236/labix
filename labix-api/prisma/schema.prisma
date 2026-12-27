@@ -78,6 +78,9 @@ model Tenant {
   id        String   @id @default(uuid())
   name      String
   code      String   @unique // short slug, e.g. VIZAG01
+  // Per-lab unique running number (01, 02, …, grows past 99). Assigned once at
+  // creation, stable; drives human-facing numbering: <PREFIX>-<labNumber>-<seq>.
+  labNumber Int?     @unique
   phone     String?
   email     String?
   address   String?  @db.Text
@@ -216,6 +219,7 @@ model Patient {
   id        String   @id @default(uuid())
   tenantId  String
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  number    String? // human-facing patient id, PT-<labNumber>-<seq> (assigned at creation)
   name      String
   mobile    String // shared household numbers allowed — not unique per tenant
   relation  PatientRelation @default(SELF) // who this patient is to the number holder
@@ -233,6 +237,7 @@ model Patient {
   // to humans).
   @@index([tenantId, mobile])
   @@index([tenantId, name])
+  @@index([tenantId, number])
 }
 
 // ---- Invoicing + Reports ----
@@ -242,10 +247,16 @@ model Invoice {
   tenantId    String
   tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   // A row is a Visit from creation; it becomes an Invoice when its number is
-  // minted on the first payment. visitNumber (VIS-xxxxx) is assigned at creation
-  // and always present; number (INV-xxxxx) stays null until first payment.
+  // minted on the first payment. visitNumber (VT-<lab>-<seq>) is assigned at
+  // creation and always present; number (INV-<lab>-<seq>) stays null until first
+  // payment; reportNumber (REP-<lab>-<seq>) is minted when the first test is
+  // verified (a report exists even with no invoice / no payment).
   visitNumber String? // visit/order no., assigned at creation (app always sets it)
   number      String? // invoice no., minted on first payment (null = no invoice yet)
+  reportNumber String? // report id, minted on first verification (null = no report yet)
+  // Pre-numbering-standard identifiers, kept so old links/search still resolve.
+  legacyVisitNumber String?
+  legacyNumber      String?
   scheduledAt DateTime? // optional planned collection time (home/scheduled visits)
   patientId   String
   patient     Patient       @relation(fields: [patientId], references: [id])
@@ -271,6 +282,7 @@ model Invoice {
 
   @@unique([tenantId, number])
   @@unique([tenantId, visitNumber])
+  @@unique([tenantId, reportNumber])
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
 }
@@ -371,4 +383,18 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([tenantId, createdAt])
+}
+
+// Race-safe running sequences. One row per (scope, entity); `value` is the
+// last-assigned number, bumped atomically (UPDATE … value = value + 1), so
+// concurrent assigns never collide. Scope is the tenant id for per-lab
+// sequences (PATIENT/VISIT/INVOICE/REPORT) and the reserved "__global__" for the
+// cross-lab LAB sequence. Grows without bound (no fixed width).
+model Counter {
+  id     String @id @default(uuid())
+  scope  String // tenant id, or "__global__" for the LAB sequence
+  entity String // LAB | PATIENT | VISIT | INVOICE | REPORT
+  value  Int    @default(0)
+
+  @@unique([scope, entity])
 }

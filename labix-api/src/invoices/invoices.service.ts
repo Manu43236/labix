@@ -3,6 +3,7 @@ import { InvoiceStatus, PaymentMode, Prisma, WorkflowStatus } from '@prisma/clie
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { NumberService } from '../common/number.service';
 import { AddPaymentDto, CancelDto, CreateInvoiceDto } from './dto';
 import { activeTotals, refundFor, statusFor } from './cancel-math';
 
@@ -11,6 +12,7 @@ export class InvoicesService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private numbers: NumberService,
   ) {}
 
   async create(tenantId: string, dto: CreateInvoiceDto, actorId: string) {
@@ -38,7 +40,8 @@ export class InvoicesService {
 
     // A new order is a Visit: assign its visit number now; the invoice number is
     // minted later, on the first payment (see addPayment).
-    const visitNumber = await this.nextVisitNumber(tenantId);
+    const labNumber = await this.numbers.labNumberFor(tenantId);
+    const visitNumber = await this.numbers.assign('VISIT', tenantId, labNumber);
 
     const invoice = await this.prisma.invoice.create({
       data: {
@@ -66,20 +69,6 @@ export class InvoicesService {
     return invoice;
   }
 
-  // Per-tenant sequential numbers. ponytail: count+1, fine at lab scale;
-  // swap to a per-tenant counter row if two receptionists ever collide.
-  private async nextVisitNumber(tenantId: string): Promise<string> {
-    const count = await this.prisma.invoice.count({ where: { tenantId } });
-    return `VIS-${String(count + 1).padStart(5, '0')}`;
-  }
-
-  // Invoice number is minted only once, on the first payment. Based on how many
-  // rows in this tenant already carry an invoice number (legacy rows included).
-  private async nextInvoiceNumber(tenantId: string): Promise<string> {
-    const count = await this.prisma.invoice.count({ where: { tenantId, number: { not: null } } });
-    return `INV-${String(count + 1).padStart(5, '0')}`;
-  }
-
   private detailInclude = {
     patient: { select: { id: true, name: true, mobile: true, gender: true, age: true } },
     items: { include: { cancelledBy: { select: { name: true } } } },
@@ -88,9 +77,42 @@ export class InvoicesService {
     cancelledBy: { select: { name: true } },
   };
 
+  // Turn a comma-separated status filter into OR'd Prisma conditions. Accepts
+  // the InvoiceStatus enum values plus the derived "NO_INVOICE" token (a visit
+  // that never took a payment, so it has no invoice number yet — and isn't
+  // cancelled, which the UI shows as its own state). Single legacy values like
+  // `status=UNPAID` still work. Unknown tokens are ignored.
+  private statusConditions(status: string | undefined): Prisma.InvoiceWhereInput[] {
+    if (!status) return [];
+    const tokens = status.split(',').map((t) => t.trim().toUpperCase()).filter(Boolean);
+    const conditions: Prisma.InvoiceWhereInput[] = [];
+    const enums = tokens.filter((t): t is InvoiceStatus => t in InvoiceStatus);
+    if (enums.length) conditions.push({ status: { in: enums } });
+    if (tokens.includes('NO_INVOICE'))
+      conditions.push({ number: null, status: { not: InvoiceStatus.CANCELLED } });
+    return conditions;
+  }
+
+  // Free-text search across every human-facing identifier (current + legacy) and
+  // the patient. Shared by the list endpoints so search behaves the same.
+  private searchConditions(search: string): Prisma.InvoiceWhereInput[] {
+    return [
+      { number: { contains: search } },
+      { visitNumber: { contains: search } },
+      { reportNumber: { contains: search } },
+      { legacyNumber: { contains: search } },
+      { legacyVisitNumber: { contains: search } },
+      { patient: { name: { contains: search } } },
+      { patient: { mobile: { contains: search } } },
+      { patient: { number: { contains: search } } },
+    ];
+  }
+
   // `invoiced` filters to rows that actually have an invoice number (payment
-  // made, including cancelled-after-payment). The Invoices screen passes it;
-  // the Visits screen omits it to see every order.
+  // made, including cancelled-after-payment). The Invoices screen passes it; the
+  // Visits screen omits it to see every order. `reported` filters to rows that
+  // have a releasable report — at least one verified (non-cancelled) test — even
+  // when there is no invoice/payment yet (the Reports screen passes it).
   async findAll(
     tenantId: string,
     status: string | undefined,
@@ -98,18 +120,22 @@ export class InvoicesService {
     page: number,
     limit: number,
     invoiced?: boolean,
+    reported?: boolean,
   ) {
     const where: Prisma.InvoiceWhereInput = { tenantId };
-    if (status) where.status = status as InvoiceStatus;
+    const and: Prisma.InvoiceWhereInput[] = [];
+    const statusOr = this.statusConditions(status);
+    if (statusOr.length) and.push({ OR: statusOr });
     if (invoiced) where.number = { not: null };
-    if (search) {
-      where.OR = [
-        { number: { contains: search } },
-        { visitNumber: { contains: search } },
-        { patient: { name: { contains: search } } },
-        { patient: { mobile: { contains: search } } },
-      ];
+    if (reported) {
+      // A report exists once a test is verified; a cancelled visit has no report.
+      and.push({ status: { not: InvoiceStatus.CANCELLED } });
+      and.push({ items: { some: { status: WorkflowStatus.VERIFIED, cancelledAt: null } } });
     }
+    if (search) {
+      and.push({ OR: this.searchConditions(search) });
+    }
+    if (and.length) where.AND = and;
     const [items, total] = await Promise.all([
       this.prisma.invoice.findMany({
         where,
@@ -143,7 +169,7 @@ export class InvoicesService {
 
     // The invoice number is minted on the FIRST payment — this is the moment a
     // Visit becomes an Invoice.
-    const number = invoice.number ?? (await this.nextInvoiceNumber(tenantId));
+    const number = invoice.number ?? (await this.numbers.assign('INVOICE', tenantId, await this.numbers.labNumberFor(tenantId)));
 
     // Report link token is minted only on full payment (report stays locked until then).
     const reportToken = fullyPaid && !invoice.reportToken ? randomUUID().replace(/-/g, '') : invoice.reportToken;

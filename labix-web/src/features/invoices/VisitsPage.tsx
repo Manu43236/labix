@@ -11,11 +11,19 @@ import { ListToolbar } from '../../components/ui/ListToolbar';
 import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
 import { Drawer } from '../../components/ui/Drawer';
+import { MultiSelect } from '../../components/ui/MultiSelect';
 import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
 import { NewInvoiceModal } from './NewInvoiceModal';
 import { InvoiceDetail } from './InvoiceDetail';
 
-const FILTERS = ['', 'UNPAID', 'PARTIAL', 'PAID', 'CANCELLED'] as const;
+// Visible visit states (what the Status column badges actually show): an unpaid
+// visit has no invoice number yet, so it reads "No invoice" rather than "Unpaid".
+const STATUS_OPTIONS = [
+  { value: 'NO_INVOICE', label: 'No invoice' },
+  { value: 'PARTIAL', label: 'Partial' },
+  { value: 'PAID', label: 'Paid' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
 
 // A Visit is any order/entry. It becomes an Invoice once its invoice number is
 // minted on the first payment. This screen lists every visit so unpaid ones
@@ -24,7 +32,7 @@ export function VisitsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<string>('');
+  const [status, setStatus] = useState<string[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [detail, setDetail] = useState<Invoice | null>(null);
   const [initialPatient, setInitialPatient] = useState<Patient | null>(null);
@@ -39,7 +47,7 @@ export function VisitsPage() {
     }
   }, [location.state, navigate]);
 
-  const list = useServerPaged<Invoice>(['visits'], '/invoices', { search, status });
+  const list = useServerPaged<Invoice>(['visits'], '/invoices', { search, status: status.join(',') });
 
   const renderStatus = (i: Invoice) => {
     if (i.status === 'CANCELLED') return <InvoiceStatusBadge status="CANCELLED" />;
@@ -77,13 +85,13 @@ export function VisitsPage() {
               placeholder="Search visit, invoice or patient…"
               pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
             >
-              <div className="lx-segment">
-                {FILTERS.map((f) => (
-                  <button key={f || 'all'} className={status === f ? 'active' : ''} onClick={() => setStatus(f)}>
-                    {f ? f.charAt(0) + f.slice(1).toLowerCase() : 'All'}
-                  </button>
-                ))}
-              </div>
+              <MultiSelect
+                value={status}
+                onChange={setStatus}
+                options={STATUS_OPTIONS}
+                allLabel="All statuses"
+                noun="statuses"
+              />
             </ListToolbar>
           </>
         }

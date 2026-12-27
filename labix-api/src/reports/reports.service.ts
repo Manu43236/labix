@@ -49,7 +49,10 @@ export class ReportsService {
     return {
       invoice: {
         id: invoice.id,
-        number: invoice.number ?? invoice.visitNumber,
+        // Report id (REP-…) is the report's own number, separate from the invoice
+        // number. Falls back to visit number only if not yet verified.
+        reportNumber: invoice.reportNumber,
+        number: invoice.number,
         visitNumber: invoice.visitNumber,
         date: invoice.createdAt,
         status: invoice.status,

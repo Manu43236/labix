@@ -24,9 +24,11 @@ function makeService() {
     $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb({ tenant, user })),
   };
   const audit = { log: jest.fn(async () => undefined) };
+  let labSeq = 0;
+  const numbers = { nextLabNumber: jest.fn(async () => ++labSeq) };
 
-  const service = new TenantsService(prisma as never, audit as never);
-  return { service, prisma, tenant, user, audit, created };
+  const service = new TenantsService(prisma as never, audit as never, numbers as never);
+  return { service, prisma, tenant, user, audit, numbers, created };
 }
 
 const baseDto: CreateTenantDto = {

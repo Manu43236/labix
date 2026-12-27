@@ -21,8 +21,13 @@ function makeService() {
 
   const prisma = { patient };
   const audit = { log: jest.fn(async () => undefined) };
-  const service = new PatientsService(prisma as never, audit as never);
-  return { service, rows, patient };
+  let n = 0;
+  const numbers = {
+    labNumberFor: jest.fn(async () => 1),
+    assign: jest.fn(async () => `PT-01-${String(++n).padStart(5, '0')}`),
+  };
+  const service = new PatientsService(prisma as never, audit as never, numbers as never);
+  return { service, rows, patient, numbers };
 }
 
 const dto = (over: Partial<CreatePatientDto> = {}): CreatePatientDto => ({

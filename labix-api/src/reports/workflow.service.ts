@@ -2,7 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma, WorkflowStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto } from './dto';
+import { NumberService } from '../common/number.service';
+import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto, SendBackDto } from './dto';
 
 // Collection → results → verification. Each lab item moves through:
 // PENDING → COLLECTED → RECEIVED → IN_PROGRESS → RESULTED → VERIFIED
@@ -16,12 +17,13 @@ export class WorkflowService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private numbers: NumberService,
   ) {}
 
   private async getItem(tenantId: string, itemId: string) {
     const item = await this.prisma.invoiceItem.findFirst({
       where: { id: itemId, invoice: { tenantId } },
-      include: { invoice: { select: { id: true, number: true } } },
+      include: { invoice: { select: { id: true, number: true, reportNumber: true } } },
     });
     if (!item) throw new NotFoundException('Test item not found');
     return item;
@@ -211,15 +213,21 @@ export class WorkflowService {
     return this.itemRow(itemId);
   }
 
-  // Add ad-hoc samples to a test at collection time. Each becomes an
-  // uncollected Sample row that then collects exactly like a predefined one
-  // (own serial, condition, remarks, tube label). Keeps the item in collection
-  // (a new uncollected sample means it isn't sample-complete yet).
+  // Add ad-hoc samples to a test. Each becomes an uncollected Sample row that
+  // then collects exactly like a predefined one (own serial, condition, remarks,
+  // tube label). Works at collection time AND after collection: if the test had
+  // already advanced out of Collection (e.g. a second urine is needed an hour
+  // later), it is reopened to PENDING so the new sample re-enters the collection
+  // queue — this blocks result finalisation/verification until it is collected or
+  // cancelled. Entered results and existing samples are preserved. A verified
+  // test is refused (its report is released; amend it instead), never mutated.
   async addSamples(tenantId: string, itemId: string, dto: AddSamplesDto, actorId: string) {
     const item = await this.getItem(tenantId, itemId);
     if (item.cancelledAt) throw new BadRequestException('Test is cancelled');
     if (item.status === WorkflowStatus.VERIFIED)
-      throw new BadRequestException('Cannot add samples to a verified test');
+      throw new BadRequestException(
+        'Cannot add a sample to a verified test — its report is released. Raise an amendment instead.',
+      );
 
     // Normalise to the predefined style (UPPER_SNAKE) so labels render uniformly.
     const types = dto.sampleTypes
@@ -231,13 +239,53 @@ export class WorkflowService {
     await this.prisma.sample.createMany({
       data: types.map((sampleType) => ({ invoiceItemId: itemId, sampleType })),
     });
+
+    // Reopen to Collection if it had already moved on, so the new sample gets
+    // collected (results already entered stay on the row untouched).
+    const reopened = item.status !== WorkflowStatus.PENDING;
+    if (reopened) {
+      await this.prisma.invoiceItem.update({ where: { id: itemId }, data: { status: WorkflowStatus.PENDING } });
+    }
+
     await this.audit.log({
       userId: actorId,
       tenantId,
       action: 'SAMPLE_ADD',
       entity: 'InvoiceItem',
       entityId: itemId,
-      meta: { sampleTypes: types, invoiceId: item.invoice.id },
+      meta: {
+        sampleTypes: types,
+        reason: dto.reason ?? null,
+        fromStatus: item.status,
+        toStatus: reopened ? WorkflowStatus.PENDING : item.status,
+        invoiceId: item.invoice.id,
+      },
+    });
+    return this.itemRow(itemId);
+  }
+
+  // Send a test back to Collection (e.g. sample rejected, or a re-draw needed)
+  // without losing entered results or existing samples. A verified test is
+  // refused. The item re-enters the collection queue (PENDING); verification and
+  // report finalisation reopen until it is collected and resulted again.
+  async sendBack(tenantId: string, itemId: string, dto: SendBackDto, actorId: string) {
+    const item = await this.getItem(tenantId, itemId);
+    if (item.cancelledAt) throw new BadRequestException('Test is cancelled');
+    if (item.status === WorkflowStatus.VERIFIED)
+      throw new BadRequestException(
+        'Cannot send a verified test back — its report is released. Raise an amendment instead.',
+      );
+    if (item.status === WorkflowStatus.PENDING)
+      throw new BadRequestException('Test is already in Collection');
+
+    await this.prisma.invoiceItem.update({ where: { id: itemId }, data: { status: WorkflowStatus.PENDING } });
+    await this.audit.log({
+      userId: actorId,
+      tenantId,
+      action: 'WORKFLOW_SEND_BACK',
+      entity: 'InvoiceItem',
+      entityId: itemId,
+      meta: { reason: dto.reason, fromStatus: item.status, toStatus: WorkflowStatus.PENDING, invoiceId: item.invoice.id },
     });
     return this.itemRow(itemId);
   }
@@ -385,7 +433,18 @@ export class WorkflowService {
       where: { id: itemId },
       data: { status: WorkflowStatus.VERIFIED, verifiedById: actorId, verifiedAt: new Date() },
     });
+    // The report comes into existence at the first verification — mint its REP id
+    // now (independent of payment/invoice). ponytail: concurrent first-verifies of
+    // the same visit may skip a REP seq; last write wins, still unique.
+    await this.ensureReportNumber(tenantId, item.invoice.id, item.invoice.reportNumber);
     await this.audit.log({ userId: actorId, tenantId, action: 'RESULT_VERIFY', entity: 'InvoiceItem', entityId: itemId });
     return updated;
+  }
+
+  private async ensureReportNumber(tenantId: string, invoiceId: string, existing: string | null) {
+    if (existing) return;
+    const labNumber = await this.numbers.labNumberFor(tenantId);
+    const reportNumber = await this.numbers.assign('REPORT', tenantId, labNumber);
+    await this.prisma.invoice.updateMany({ where: { id: invoiceId, reportNumber: null }, data: { reportNumber } });
   }
 }

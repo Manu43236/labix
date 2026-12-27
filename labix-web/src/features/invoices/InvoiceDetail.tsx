@@ -11,6 +11,7 @@ import { InvoiceStatusBadge, WorkflowStatusBadge } from '../../components/ui/Sta
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { Drawer } from '../../components/ui/Drawer';
 import { CancelDrawer, CancelTarget } from './CancelDrawer';
+import { AddSampleDrawer, SendBackDrawer, ItemTarget } from '../workflow/WorkflowActions';
 
 const PAY_MODES = [
   { value: 'CASH', label: 'Cash' },
@@ -27,6 +28,8 @@ export function InvoiceDetail({ id }: { id: string }) {
   const [showPay, setShowPay] = useState(false);
   const [copied, setCopied] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [addTarget, setAddTarget] = useState<ItemTarget | null>(null);
+  const [backTarget, setBackTarget] = useState<ItemTarget | null>(null);
 
   const { data: inv, isLoading } = useQuery({
     queryKey: ['invoice', id],
@@ -51,6 +54,12 @@ export function InvoiceDetail({ id }: { id: string }) {
   const reportUrl = inv.reportToken ? `${location.origin}/r/${inv.reportToken}` : '';
 
   const mayCancel = canCancel(user?.role);
+  // Post-collection sample add / send-back — gated to the roles the API accepts
+  // (so no dead buttons). Shown only for active, in-progress, non-verified tests.
+  const role = user?.role;
+  const canAddSample = !!(role && ['ADMIN', 'COLLECTOR', 'TECHNICIAN'].includes(role));
+  const canSendBack = !!(role && ['ADMIN', 'MANAGER', 'TECHNICIAN', 'PATHOLOGIST'].includes(role));
+  const inWorkflow = (s: string) => s !== 'PENDING' && s !== 'VERIFIED';
   const activeItems = inv.items.filter((it) => !it.cancelledAt);
   const hasVerified = activeItems.some((it) => it.status === 'VERIFIED');
   // Preview only — the API recomputes the authoritative refund.
@@ -170,6 +179,28 @@ export function InvoiceDetail({ id }: { id: string }) {
                       <td>{itCancelled ? <span className="lx-badge lx-badge-muted">Cancelled</span> : <WorkflowStatusBadge status={it.status} />}</td>
                       <td className="text-end" style={itCancelled ? { textDecoration: 'line-through' } : undefined}>{rupees(it.price)}</td>
                       <td className="text-end">
+                        {!cancelled && !itCancelled && inWorkflow(it.status) && canSendBack && (
+                          <button
+                            type="button"
+                            className="lx-icon-btn"
+                            title="Send back to collection"
+                            aria-label={`Send ${it.testName} back to collection`}
+                            onClick={() => setBackTarget({ id: it.id, label: it.testName })}
+                          >
+                            <i className="bi bi-arrow-counterclockwise" />
+                          </button>
+                        )}
+                        {!cancelled && !itCancelled && inWorkflow(it.status) && canAddSample && (
+                          <button
+                            type="button"
+                            className="lx-icon-btn"
+                            title="Add a sample"
+                            aria-label={`Add a sample to ${it.testName}`}
+                            onClick={() => setAddTarget({ id: it.id, label: it.testName })}
+                          >
+                            <i className="bi bi-droplet-half" />
+                          </button>
+                        )}
                         {mayCancel && !cancelled && !itCancelled && it.status !== 'VERIFIED' && (
                           <button
                             type="button"
@@ -274,6 +305,8 @@ export function InvoiceDetail({ id }: { id: string }) {
 
       <AddPaymentModal show={showPay} onClose={() => setShowPay(false)} invoiceId={inv.id} balance={balance} />
       <CancelDrawer target={cancelTarget} onClose={() => setCancelTarget(null)} onDone={afterCancel} />
+      <AddSampleDrawer target={addTarget} onClose={() => setAddTarget(null)} onDone={afterCancel} />
+      <SendBackDrawer target={backTarget} onClose={() => setBackTarget(null)} onDone={afterCancel} />
     </>
   );
 }

@@ -12,6 +12,7 @@ import { ListLayout } from '../../components/ui/ListLayout';
 import { Pagination } from '../../components/ui/Pagination';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useServerPaged } from '../../lib/useServerPaged';
+import { AddSampleDrawer, SendBackDrawer, ItemTarget } from './WorkflowActions';
 
 const RESULT_FLAGS = [
   { value: 'N', label: 'Normal' },
@@ -59,6 +60,8 @@ function refText(m: WorkItem['masterTest']): string {
 export function ResultsPage() {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<WorkItem | null>(null);
+  const [addTarget, setAddTarget] = useState<ItemTarget | null>(null);
+  const [backTarget, setBackTarget] = useState<ItemTarget | null>(null);
 
   const list = useServerPaged<WorkItem>(['worklist'], '/workflow/worklist');
 
@@ -97,13 +100,17 @@ export function ResultsPage() {
           item={editing}
           onClose={() => setEditing(null)}
           onSaved={() => { qc.invalidateQueries({ queryKey: ['worklist'] }); setEditing(null); }}
+          onAddSample={() => { setAddTarget({ id: editing.id, label: editing.testName }); setEditing(null); }}
+          onSendBack={() => { setBackTarget({ id: editing.id, label: editing.testName }); setEditing(null); }}
         />
       )}
+      <AddSampleDrawer target={addTarget} onClose={() => setAddTarget(null)} />
+      <SendBackDrawer target={backTarget} onClose={() => setBackTarget(null)} />
     </>
   );
 }
 
-function ResultModal({ item, onClose, onSaved }: { item: WorkItem; onClose: () => void; onSaved: () => void }) {
+function ResultModal({ item, onClose, onSaved, onAddSample, onSendBack }: { item: WorkItem; onClose: () => void; onSaved: () => void; onAddSample: () => void; onSendBack: () => void }) {
   const [error, setError] = useState('');
   const [resultValue, setResultValue] = useState(item.resultValue ?? '');
   const [resultFlag, setResultFlag] = useState('N');
@@ -135,7 +142,12 @@ function ResultModal({ item, onClose, onSaved }: { item: WorkItem; onClose: () =
       title={item.testName}
       footer={
         <>
-          <Button variant="light" className="border" onClick={onClose}>Cancel</Button>
+          <Button variant="light" className="border" onClick={onSendBack} title="Return to Collection">
+            <i className="bi bi-arrow-counterclockwise me-1" /> Send back
+          </Button>
+          <Button variant="light" className="border" onClick={onAddSample} title="Add another sample">
+            <i className="bi bi-droplet-half me-1" /> Add sample
+          </Button>
           <Button disabled={!resultValue || mutation.isPending} onClick={() => { setError(''); mutation.mutate(); }}>
             {mutation.isPending ? 'Saving…' : 'Save Result'}
           </Button>

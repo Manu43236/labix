@@ -12,17 +12,18 @@ import { Drawer } from '../../components/ui/Drawer';
 import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
 import { ReportDetail } from './ReportDetail';
 
-// Reports exist once there is an invoice (payment made), so this lists invoiced
-// visits only.
+// A report exists once a test is verified — including unpaid visits that have no
+// invoice yet. The /reports endpoint lists exactly those (payment-independent).
 export function ReportsListPage() {
   const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<Invoice | null>(null);
 
-  const list = useServerPaged<Invoice>(['report-invoices'], '/invoices', { search, invoiced: 'true' });
+  const list = useServerPaged<Invoice>(['reports'], '/reports', { search });
 
   const columns: Column<Invoice>[] = [
-    { key: 'number', header: 'Invoice', primary: true, render: (i) => <strong style={{ color: 'var(--lx-navy)' }}>{i.number}</strong> },
+    { key: 'report', header: 'Report', primary: true, render: (i) => <strong style={{ color: 'var(--lx-navy)' }}>{i.reportNumber ?? i.visitNumber ?? '—'}</strong> },
     { key: 'patient', header: 'Patient', render: (i) => <>{i.patient.name}<div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.patient.mobile}</div></> },
+    { key: 'invoice', header: 'Invoice', render: (i) => i.number ?? <span className="text-muted">no invoice</span> },
     { key: 'date', header: 'Date', render: (i) => date(i.createdAt) },
     { key: 'status', header: 'Payment', render: (i) => <InvoiceStatusBadge status={i.status} /> },
   ];
@@ -36,7 +37,7 @@ export function ReportsListPage() {
             <ListToolbar
               search={search}
               onSearch={setSearch}
-              placeholder="Search invoice or patient…"
+              placeholder="Search report, invoice or patient…"
               pagination={<Pagination page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
             />
           </>
@@ -50,7 +51,7 @@ export function ReportsListPage() {
             rows={list.items}
             rowKey={(i) => i.id}
             onRowClick={(i) => setDetail(i)}
-            empty={{ icon: 'bi-file-earmark-medical', title: 'No reports yet', hint: 'Reports appear once a visit takes its first payment.' }}
+            empty={{ icon: 'bi-file-earmark-medical', title: 'No reports yet', hint: 'Reports appear once a test is verified.' }}
           />
         )}
       </ListLayout>
@@ -60,7 +61,7 @@ export function ReportsListPage() {
         onClose={() => setDetail(null)}
         width={940}
         icon="bi-file-earmark-medical"
-        title={detail ? `Report · ${detail.number}` : ''}
+        title={detail ? `Report · ${detail.reportNumber ?? detail.visitNumber ?? ''}` : ''}
       >
         {detail && <ReportDetail invoiceId={detail.id} />}
       </Drawer>

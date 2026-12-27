@@ -3,7 +3,7 @@ import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
 import { paginated } from '../common/api-response';
 import { Roles } from '../common/roles.decorator';
-import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto } from './dto';
+import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto, SendBackDto } from './dto';
 import { WorkflowService } from './workflow.service';
 
 @Controller('workflow')
@@ -44,11 +44,19 @@ export class WorkflowController {
     return this.workflow.collectSample(this.tenantOf(user), sampleId, dto, user.sub);
   }
 
-  // Add ad-hoc samples to a test at collection time (beyond its predefined set).
+  // Add ad-hoc samples to a test (at collection time or afterwards — reopens the
+  // test to Collection if it had already advanced).
   @Post('items/:itemId/samples')
-  @Roles(Role.ADMIN, Role.COLLECTOR)
+  @Roles(Role.ADMIN, Role.COLLECTOR, Role.TECHNICIAN)
   addSamples(@Param('itemId') itemId: string, @Body() dto: AddSamplesDto, @CurrentUser() user: AuthUser) {
     return this.workflow.addSamples(this.tenantOf(user), itemId, dto, user.sub);
+  }
+
+  // Send a test back to Collection without losing results/samples.
+  @Post('items/:itemId/send-back')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.TECHNICIAN, Role.PATHOLOGIST)
+  sendBack(@Param('itemId') itemId: string, @Body() dto: SendBackDto, @CurrentUser() user: AuthUser) {
+    return this.workflow.sendBack(this.tenantOf(user), itemId, dto, user.sub);
   }
 
   @Post('items/:itemId/receive')

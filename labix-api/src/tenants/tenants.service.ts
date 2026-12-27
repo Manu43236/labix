@@ -4,6 +4,7 @@ import { randomInt } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { NumberService } from '../common/number.service';
 import { CreateTenantDto, UpdateTenantDto } from './dto';
 
 const CODE_LENGTH = 6;
@@ -37,6 +38,7 @@ export class TenantsService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private numbers: NumberService,
   ) {}
 
   // Creates tenant + its first Admin atomically. A tenant can never exist
@@ -54,10 +56,13 @@ export class TenantsService {
       const code = generateLabCode();
       try {
         tenant = await this.prisma.$transaction(async (tx) => {
+          // Assign the lab's permanent running number (01, 02, …) race-safely.
+          const labNumber = await this.numbers.nextLabNumber(tx);
           const t = await tx.tenant.create({
             data: {
               name: dto.name,
               code,
+              labNumber,
               phone: dto.phone,
               email: dto.email,
               address: dto.address,
