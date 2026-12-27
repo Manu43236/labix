@@ -74,6 +74,13 @@ enum PatientRelation {
   OTHER
 }
 
+// Pregnancy condition for a reference-range row. ANY = applies regardless.
+enum PregnancyCondition {
+  ANY
+  PREGNANT
+  NOT_PREGNANT
+}
+
 model Tenant {
   id        String   @id @default(uuid())
   name      String
@@ -96,6 +103,10 @@ model Tenant {
   auditLogs     AuditLog[]
   ownTests      MasterTest[]
   ownCategories TestCategory[]
+  ownContainers Container[]
+  tenantContainers     TenantContainer[]
+  tenantTestContainers TenantTestContainer[]
+  units         Unit[]
 
   @@index([active])
 }
@@ -171,6 +182,9 @@ model MasterTest {
   tenantTests  TenantTest[]
   parameters   TestParameter[]
   invoiceItems InvoiceItem[]
+  containers   MasterTestContainer[]
+  tenantTestContainers TenantTestContainer[]
+  referenceRanges ReferenceRange[]
   User         User?           @relation(fields: [userId], references: [id])
   userId       String?
 
@@ -194,6 +208,9 @@ model TestParameter {
   isActive     Boolean    @default(true)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
+
+  referenceRanges ReferenceRange[]
+  itemResults     InvoiceItemResult[]
 
   @@index([masterTestId, sortOrder])
 }
@@ -225,6 +242,7 @@ model Patient {
   relation  PatientRelation @default(SELF) // who this patient is to the number holder
   gender    Gender
   age       Int // years (simple; DOB optional later)
+  pregnant  Boolean? // null = unknown/not recorded; drives pregnancy-specific reference ranges
   email     String?
   address   String?  @db.Text
   createdAt DateTime @default(now())
@@ -330,10 +348,38 @@ model InvoiceItem {
   verifiedAt   DateTime?
 
   samples Sample[]
+  paramResults InvoiceItemResult[]
 
   @@index([invoiceId])
   @@index([status])
   @@index([number])
+}
+
+// One result value per parameter of a multi-parameter test. Single-value tests
+// keep using the InvoiceItem.result* columns (back-compat); multi-parameter
+// tests store one row per parameter here. Everything is snapshotted at entry
+// time so later catalogue edits never rewrite a released report.
+model InvoiceItemResult {
+  id            String         @id @default(uuid())
+  invoiceItemId String
+  invoiceItem   InvoiceItem    @relation(fields: [invoiceItemId], references: [id], onDelete: Cascade)
+  parameterId   String?
+  parameter     TestParameter? @relation(fields: [parameterId], references: [id], onDelete: SetNull)
+  name          String // snapshot of parameter name
+  value         String?
+  unit          String?
+  refRange      String? // applied range, display snapshot
+  refLow        Float?
+  refHigh       Float?
+  criticalLow   Float?
+  criticalHigh  Float?
+  flag          String? // H / L / N / HH (critical high) / LL (critical low)
+  note          String?        @db.Text
+  sortOrder     Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([invoiceItemId])
 }
 
 // One physical sample required for an invoice item. A test may need several
@@ -345,6 +391,10 @@ model Sample {
   invoiceItem   InvoiceItem @relation(fields: [invoiceItemId], references: [id], onDelete: Cascade)
   number        String? // human-facing collection id, COL-<labNumber>-<seq> (assigned at creation)
   sampleType    String // free text (BLOOD, URINE, SEMEN, SPUTUM, ...)
+  // Physical container/tube this sample is drawn into. Null for legacy samples
+  // created before containers existed (they fall back to sampleType only).
+  containerId   String?
+  container     Container?  @relation(fields: [containerId], references: [id], onDelete: SetNull)
   serial        String? // legacy lab-wise daily accession serial, e.g. 2612-001 (assigned at collection)
   collected     Boolean     @default(false)
   collectedAt   DateTime?
@@ -352,12 +402,21 @@ model Sample {
   collectedBy   User?       @relation("SampleCollectedBy", fields: [collectedById], references: [id])
   condition     String? // Good / Haemolysed / Insufficient / Rejected / ...
   remarks       String?     @db.Text
+  // Reject / recollect. A rejected sample is set back to uncollected so the test
+  // re-enters Collection; reason/who/when are kept for audit, prior serial lives
+  // in the audit meta. rejectedCount tracks repeated recollections.
+  rejectedAt     DateTime?
+  rejectedById   String?
+  rejectReason   String? // WRONG_TUBE / INSUFFICIENT / CLOTTED / HAEMOLYSED / LEAKING / OTHER
+  rejectRemarks  String?    @db.Text
+  rejectedCount  Int        @default(0)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
   @@index([invoiceItemId])
   @@index([serial])
   @@index([number])
+  @@index([containerId])
 }
 
 model Payment {
@@ -401,4 +460,128 @@ model Counter {
   value  Int    @default(0)
 
   @@unique([scope, entity])
+}
+
+// ---- Sample containers (hybrid: global standard library + lab customisation) ----
+
+// A physical tube/container. Global standard library rows have tenantId null and
+// are maintained by Super Admin; a lab cannot edit/delete them (only
+// enable/disable + override — see TenantContainer / TenantTestContainer). A lab
+// may add its own custom containers (tenantId set) visible only to that lab.
+model Container {
+  id         String   @id @default(uuid())
+  tenantId   String? // null = global standard library (Super Admin); set = lab-only custom
+  tenant     Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name       String
+  category   String? // grouping, e.g. "Vacutainer", "Sterile container"
+  sampleType String // free-text sample type, aligns with MasterTest.sampleTypes (BLOOD, URINE, ...)
+  capColour  String? // cap colour name/hex; rendered as a colour chip in the UI
+  additive   String? // e.g. EDTA, Sodium Fluoride, Clot activator, Sodium Citrate
+  volume     String? // e.g. "4 mL"
+  sterile    Boolean  @default(false)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenantContainers     TenantContainer[]
+  masterTestContainers MasterTestContainer[]
+  tenantTestContainers TenantTestContainer[]
+  samples              Sample[]
+
+  @@index([tenantId])
+  @@index([sampleType])
+}
+
+// A lab enables/disables a container (global or its own) for use in that lab.
+// Absence of a row means "default" — a global container is available unless a
+// row disables it; a lab's own container is available by default.
+model TenantContainer {
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  containerId String
+  container   Container @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  enabled     Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([tenantId, containerId])
+}
+
+// Test ↔ container mapping (global). One row per container usable for a test;
+// isDefault marks the standard container, the rest are alternatives.
+model MasterTestContainer {
+  id           String     @id @default(uuid())
+  masterTestId String
+  masterTest   MasterTest @relation(fields: [masterTestId], references: [id], onDelete: Cascade)
+  containerId  String
+  container    Container  @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  isDefault    Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+
+  @@unique([masterTestId, containerId])
+  @@index([masterTestId])
+}
+
+// A lab overrides the default container for a test. Takes precedence over the
+// global default for that lab only (one override per test per lab).
+model TenantTestContainer {
+  id           String     @id @default(uuid())
+  tenantId     String
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  masterTestId String
+  masterTest   MasterTest @relation(fields: [masterTestId], references: [id], onDelete: Cascade)
+  containerId  String
+  container    Container  @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([tenantId, masterTestId])
+}
+
+// ---- Admin masters: units of measurement ----
+
+// Unit master. Global rows (tenantId null, Super Admin) plus lab-own rows
+// (tenantId set, Lab Admin). The catalogue unit picker shows global + own.
+model Unit {
+  id        String   @id @default(uuid())
+  tenantId  String? // null = global/shared; set = lab-only
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([active])
+}
+
+// ---- Reference ranges (multi-row, demographic-aware) ----
+
+// One applicable range for a parameter (multi-param tests) or directly a master
+// test (single-value tests) — exactly one of parameterId / masterTestId is set.
+// Rows are matched to a patient by gender + age window + pregnancy; the most
+// specific match wins, falling back to a general row (gender null, open age,
+// pregnancy ANY). Numeric low/high drive H/L; critical low/high drive HH/LL.
+model ReferenceRange {
+  id           String             @id @default(uuid())
+  parameterId  String?
+  parameter    TestParameter?     @relation(fields: [parameterId], references: [id], onDelete: Cascade)
+  masterTestId String?
+  masterTest   MasterTest?        @relation(fields: [masterTestId], references: [id], onDelete: Cascade)
+  gender       Gender? // null = any gender
+  ageMin       Int? // years, inclusive (null = no lower bound)
+  ageMax       Int? // years, inclusive (null = no upper bound)
+  pregnancy    PregnancyCondition @default(ANY)
+  refLow       Float?
+  refHigh      Float?
+  criticalLow  Float?
+  criticalHigh Float?
+  refText      String? // non-numeric expected result (e.g. "Negative")
+  sortOrder    Int                @default(0)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([parameterId])
+  @@index([masterTestId])
 }

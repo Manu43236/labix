@@ -207,7 +207,9 @@ export interface ReportData {
     enteredBy?: string | null;
     verifiedBy?: string | null;
     verifiedAt?: string | null;
-    specimens?: Array<{ sampleType: string; number?: string | null; serial: string | null }>;
+    // Multi-parameter rows (empty for single-value tests). Flag is server-computed.
+    parameters?: Array<{ id: string; name: string; value?: string | null; unit?: string | null; refRange?: string | null; flag?: string | null }>;
+    specimens?: Array<{ sampleType: string; number?: string | null; serial: string | null; container?: string | null; capColour?: string | null }>;
   }>;
   locked: boolean;
 }

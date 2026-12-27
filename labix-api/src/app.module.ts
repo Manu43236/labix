@@ -11,6 +11,9 @@ import { RolesGuard } from './auth/roles.guard';
 import { TenantsModule } from './tenants/tenants.module';
 import { UsersModule } from './users/users.module';
 import { MasterTestsModule } from './master-tests/master-tests.module';
+import { ContainersModule } from './containers/containers.module';
+import { RangesModule } from './ranges/ranges.module';
+import { UnitsModule } from './units/units.module';
 import { PatientsModule } from './patients/patients.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { ReportsModule } from './reports/reports.module';
@@ -28,6 +31,9 @@ import { HealthController } from './health.controller';
     TenantsModule,
     UsersModule,
     MasterTestsModule,
+    ContainersModule,
+    RangesModule,
+    UnitsModule,
     PatientsModule,
     InvoicesModule,
     ReportsModule,

@@ -1128,6 +1128,11 @@ textarea.form-control {
 /* ---------- Sample provenance (result/verify drawers) ---------- */
 .lx-sample-prov{border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);padding:.6rem .75rem;margin-bottom:1rem;background:var(--lx-surface-2)}
 .lx-sample-prov-row{display:flex;align-items:center;gap:.6rem;font-size:var(--lx-text-sm);margin-top:.35rem}
+/* Multi-parameter result entry grid (name / result / unit / reference). */
+.lx-param-entry{display:flex;flex-direction:column;gap:.4rem}
+.lx-param-entry-head,.lx-param-entry-row{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.1fr;gap:.5rem;align-items:center}
+.lx-param-entry-head{font-size:var(--lx-text-xs);text-transform:uppercase;letter-spacing:.04em;font-weight:700;color:var(--lx-text-muted);padding:0 .1rem}
+.lx-param-entry-name{font-weight:600;font-size:var(--lx-text-sm)}
 
 /* ---------- Printable tube label / sticker ---------- */
 .lx-print-label{display:none}

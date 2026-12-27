@@ -19,7 +19,8 @@ export class ReportsService {
             masterTest: { select: { category: { select: { name: true } }, method: true } },
             enteredBy: { select: { name: true } },
             verifiedBy: { select: { name: true } },
-            samples: { where: { collected: true }, orderBy: { createdAt: 'asc' } },
+            paramResults: { orderBy: { sortOrder: 'asc' } },
+            samples: { where: { collected: true }, orderBy: { createdAt: 'asc' }, include: { container: true } },
           },
         },
       },
@@ -43,7 +44,22 @@ export class ReportsService {
       enteredBy: it.enteredBy?.name ?? null,
       verifiedBy: it.verifiedBy?.name ?? null,
       verifiedAt: it.verifiedAt,
-      specimens: it.samples.map((s) => ({ sampleType: s.sampleType, number: s.number, serial: s.serial })),
+      // Per-parameter rows for multi-parameter tests (empty for single-value).
+      parameters: it.paramResults.map((r) => ({
+        id: r.id,
+        name: r.name,
+        value: r.value,
+        unit: r.unit,
+        refRange: r.refRange,
+        flag: r.flag,
+      })),
+      specimens: it.samples.map((s) => ({
+        sampleType: s.sampleType,
+        number: s.number,
+        serial: s.serial,
+        container: s.container?.name ?? null,
+        capColour: s.container?.capColour ?? null,
+      })),
     }));
 
     return {

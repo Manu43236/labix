@@ -14,7 +14,8 @@ import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { useServerPaged } from '../../lib/useServerPaged';
 import { SendBackDrawer, ItemTarget } from './WorkflowActions';
 
-interface SampleInfo { id: string; number?: string | null; sampleType: string; serial: string | null; collectedAt: string | null }
+interface SampleInfo { id: string; number?: string | null; sampleType: string; serial: string | null; collectedAt: string | null; containerName?: string | null; capColour?: string | null; container?: { name: string; capColour: string | null } | null }
+interface ParamResult { id: string; name: string; value?: string | null; unit?: string | null; refRange?: string | null; flag?: string | null }
 
 interface VerifyItem {
   id: string;
@@ -24,6 +25,7 @@ interface VerifyItem {
   resultUnit?: string | null;
   refRange?: string | null;
   resultFlag?: string | null;
+  paramResults?: ParamResult[];
   invoice: { number: string | null; visitNumber?: string | null; patient: { name: string; age: number; gender: string } };
   enteredBy?: { name: string } | null;
   samples?: SampleInfo[];
@@ -31,14 +33,19 @@ interface VerifyItem {
 
 const sampleLabel = (s: string) => s.split('_').join(' ');
 
-const FLAG_CLASS: Record<string, string> = { H: 'lx-badge-danger', L: 'lx-badge-warning', N: 'lx-badge-success' };
-const FLAG_LABEL: Record<string, string> = { H: 'High', L: 'Low', N: 'Normal' };
+const FLAG_CLASS: Record<string, string> = { H: 'lx-badge-danger', L: 'lx-badge-warning', N: 'lx-badge-success', HH: 'lx-badge-danger', LL: 'lx-badge-danger' };
+const FLAG_LABEL: Record<string, string> = { H: 'High', L: 'Low', N: 'Normal', HH: 'Critical High', LL: 'Critical Low' };
+const isAbnormal = (f?: string | null) => !!f && f !== 'N';
 
 function resultCell(i: VerifyItem) {
+  if (i.paramResults && i.paramResults.length > 0) {
+    const abn = i.paramResults.filter((p) => isAbnormal(p.flag)).length;
+    return <span className="text-muted">{i.paramResults.length} parameters{abn > 0 && <span className="lx-badge lx-badge-danger ms-2">{abn} abnormal</span>}</span>;
+  }
   return (
     <span>
       <strong>{i.resultValue}</strong> {i.resultUnit}
-      {i.resultFlag && i.resultFlag !== 'N' && <span className={`lx-badge ${FLAG_CLASS[i.resultFlag]} ms-2`}>{i.resultFlag}</span>}
+      {isAbnormal(i.resultFlag) && <span className={`lx-badge ${FLAG_CLASS[i.resultFlag!]} ms-2`}>{i.resultFlag}</span>}
     </span>
   );
 }
@@ -109,15 +116,38 @@ export function VerifyPage() {
           <DetailGrid>
             <DetailField label="Patient">{detail.invoice.patient.name}</DetailField>
             <DetailField label={detail.invoice.number ? 'Invoice' : 'Visit'}>{detail.invoice.number ?? detail.invoice.visitNumber}</DetailField>
-            <DetailField label="Result">{resultCell(detail)}</DetailField>
-            <DetailField label="Reference">{detail.refRange || '—'}</DetailField>
-            <DetailField label="Flag">{detail.resultFlag ? FLAG_LABEL[detail.resultFlag] ?? detail.resultFlag : '—'}</DetailField>
+            {detail.paramResults && detail.paramResults.length > 0 ? (
+              <DetailField label="Results" span>
+                <table className="lx-table" style={{ width: '100%' }}>
+                  <thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference</th></tr></thead>
+                  <tbody>
+                    {detail.paramResults.map((p) => (
+                      <tr key={p.id}>
+                        <td>{p.name}</td>
+                        <td className={isAbnormal(p.flag) ? 'fw-bold text-danger' : ''}>
+                          {p.value}{isAbnormal(p.flag) && <span className={`lx-badge ${FLAG_CLASS[p.flag!]} ms-2`}>{p.flag}</span>}
+                        </td>
+                        <td>{p.unit ?? '—'}</td>
+                        <td>{p.refRange ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </DetailField>
+            ) : (
+              <>
+                <DetailField label="Result">{resultCell(detail)}</DetailField>
+                <DetailField label="Reference">{detail.refRange || '—'}</DetailField>
+                <DetailField label="Flag">{detail.resultFlag ? FLAG_LABEL[detail.resultFlag] ?? detail.resultFlag : '—'}</DetailField>
+              </>
+            )}
             <DetailField label="Entered by">{detail.enteredBy?.name ?? '—'}</DetailField>
             {detail.samples?.length ? (
               <DetailField label="Samples" span>
                 {detail.samples.map((s) => (
                   <div key={s.id} className="lx-sample-prov-row">
                     <span className="lx-badge lx-badge-info">{sampleLabel(s.sampleType)}</span>
+                    {s.container?.name && <span className="text-muted">{s.container.name}</span>}
                     <strong>{s.number ?? s.serial ?? '—'}</strong>
                     <span className="text-muted">{s.collectedAt ? dateTime(s.collectedAt) : '—'}</span>
                   </div>

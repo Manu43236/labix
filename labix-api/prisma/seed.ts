@@ -3,6 +3,60 @@ import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
+// Standard global container library (Super Admin owned, tenantId null). Labs
+// enable/disable/override these and may add their own. Seeded idempotently by
+// name. Cap colours are plain names — the UI renders a colour chip from them.
+const CONTAINERS: Array<{
+  name: string;
+  category: string;
+  sampleType: string;
+  capColour: string;
+  additive: string | null;
+  volume: string | null;
+  sterile: boolean;
+}> = [
+  { name: 'Red Serum Tube', category: 'Vacutainer', sampleType: 'SERUM', capColour: 'Red', additive: 'Clot activator', volume: '5 mL', sterile: false },
+  { name: 'Gold SST Tube', category: 'Vacutainer', sampleType: 'SERUM', capColour: 'Gold', additive: 'Clot activator + gel separator', volume: '5 mL', sterile: false },
+  { name: 'Purple EDTA Tube', category: 'Vacutainer', sampleType: 'BLOOD', capColour: 'Purple', additive: 'EDTA (K2/K3)', volume: '3 mL', sterile: false },
+  { name: 'Grey Fluoride Tube', category: 'Vacutainer', sampleType: 'PLASMA', capColour: 'Grey', additive: 'Sodium fluoride / potassium oxalate', volume: '2 mL', sterile: false },
+  { name: 'Light Blue Citrate Tube', category: 'Vacutainer', sampleType: 'PLASMA', capColour: 'Light Blue', additive: 'Sodium citrate (3.2%)', volume: '2.7 mL', sterile: false },
+  { name: 'Green Heparin Tube', category: 'Vacutainer', sampleType: 'PLASMA', capColour: 'Green', additive: 'Lithium / sodium heparin', volume: '4 mL', sterile: false },
+  { name: 'Urine Sterile Container', category: 'Container', sampleType: 'URINE', capColour: 'Yellow', additive: null, volume: '60 mL', sterile: true },
+  { name: 'Urine Non-sterile Container', category: 'Container', sampleType: 'URINE', capColour: 'White', additive: null, volume: '60 mL', sterile: false },
+  { name: 'Sputum Container', category: 'Container', sampleType: 'SPUTUM', capColour: 'White', additive: null, volume: '30 mL', sterile: true },
+  { name: 'Stool Container', category: 'Container', sampleType: 'STOOL', capColour: 'White', additive: null, volume: '30 mL', sterile: false },
+  { name: 'Semen Container', category: 'Container', sampleType: 'SEMEN', capColour: 'White', additive: null, volume: '60 mL', sterile: true },
+  { name: 'Swab', category: 'Swab', sampleType: 'SWAB', capColour: 'White', additive: 'Transport medium', volume: null, sterile: true },
+  { name: 'Blood Culture Bottle', category: 'Culture', sampleType: 'BLOOD', capColour: 'Blue', additive: 'Culture broth', volume: '10 mL', sterile: true },
+];
+
+// Which standard container is the default for a seeded library test, by test code.
+// Anything not listed falls back to a by-sample-type default below.
+const TEST_DEFAULT_CONTAINER: Record<string, string> = {
+  CBC: 'Purple EDTA Tube',
+  HB: 'Purple EDTA Tube',
+  ESR: 'Purple EDTA Tube',
+  PLT: 'Purple EDTA Tube',
+  FBS: 'Grey Fluoride Tube',
+  PPBS: 'Grey Fluoride Tube',
+  HBA1C: 'Purple EDTA Tube',
+};
+
+// Default container per sample type (fallback when the test code isn't mapped).
+const SAMPLE_TYPE_DEFAULT_CONTAINER: Record<string, string> = {
+  SERUM: 'Red Serum Tube',
+  BLOOD: 'Purple EDTA Tube',
+  PLASMA: 'Grey Fluoride Tube',
+  URINE: 'Urine Non-sterile Container',
+  STOOL: 'Stool Container',
+  SEMEN: 'Semen Container',
+  SWAB: 'Swab',
+  OTHER: 'Red Serum Tube',
+};
+
+// A handful of common units so the catalogue unit picker is never empty.
+const UNITS = ['g/dL', 'mg/dL', '%', 'mm/hr', '10^3/uL', 'uIU/mL', 'ng/dL', 'ug/dL', 'mg/L', 'IU/L', 'U/L', 'ng/mL', 'pg/mL', 'cells/uL', 'mEq/L'];
+
 // Starter shared master library — labs enable/price these per tenant.
 const LIBRARY: Record<string, Array<Partial<{ code: string; name: string; sample: SampleType; unit: string; low: number; high: number; rangeText: string; method: string; price: number }>>> = {
   Hematology: [
@@ -77,6 +131,38 @@ async function main() {
     }
   }
   console.log('✔ Master test library seeded');
+
+  // Standard container library (global). Idempotent by (tenantId null, name).
+  const containerByName = new Map<string, string>();
+  for (const c of CONTAINERS) {
+    const existing = await prisma.container.findFirst({ where: { name: c.name, tenantId: null } });
+    const row = existing ?? (await prisma.container.create({ data: { ...c } }));
+    containerByName.set(c.name, row.id);
+  }
+  console.log('✔ Standard container library seeded');
+
+  // Default container mapping for global library tests (only when none exists).
+  const libraryTests = await prisma.masterTest.findMany({ where: { tenantId: null }, select: { id: true, code: true, sampleType: true } });
+  for (const t of libraryTests) {
+    const already = await prisma.masterTestContainer.count({ where: { masterTestId: t.id } });
+    if (already > 0) continue;
+    const name = TEST_DEFAULT_CONTAINER[t.code] ?? SAMPLE_TYPE_DEFAULT_CONTAINER[t.sampleType] ?? 'Red Serum Tube';
+    const containerId = containerByName.get(name);
+    if (!containerId) continue;
+    await prisma.masterTestContainer.create({ data: { masterTestId: t.id, containerId, isDefault: true } });
+  }
+  console.log('✔ Default containers mapped to library tests');
+
+  // Global units master. Also fold in any legacy free-text units already on
+  // master tests so the catalogue dropdown can match them (item 3 migration).
+  const legacyUnits = (await prisma.masterTest.findMany({ where: { unit: { not: null } }, select: { unit: true }, distinct: ['unit'] }))
+    .map((r) => r.unit)
+    .filter((u): u is string => !!u && u.trim().length > 0);
+  for (const name of Array.from(new Set([...UNITS, ...legacyUnits]))) {
+    const existing = await prisma.unit.findFirst({ where: { name, tenantId: null } });
+    if (!existing) await prisma.unit.create({ data: { name } });
+  }
+  console.log('✔ Units master seeded');
 }
 
 main()

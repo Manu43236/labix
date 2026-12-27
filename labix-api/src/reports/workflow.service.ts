@@ -3,7 +3,9 @@ import { Prisma, WorkflowStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NumberService } from '../common/number.service';
-import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto, SendBackDto } from './dto';
+import { ContainersService } from '../containers/containers.service';
+import { RangesService } from '../ranges/ranges.service';
+import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto, RejectSampleDto, SendBackDto } from './dto';
 
 // Collection → results → verification. Each lab item moves through:
 // PENDING → COLLECTED → RECEIVED → IN_PROGRESS → RESULTED → VERIFIED
@@ -18,6 +20,8 @@ export class WorkflowService {
     private prisma: PrismaService,
     private audit: AuditService,
     private numbers: NumberService,
+    private containers: ContainersService,
+    private ranges: RangesService,
   ) {}
 
   private async getItem(tenantId: string, itemId: string) {
@@ -53,16 +57,23 @@ export class WorkflowService {
       include: { masterTest: { select: { sampleType: true, sampleTypes: true } } },
     });
     if (!item) return;
-    await this.createSamples(tenantId, itemId, this.requiredSampleTypes(item.masterTest));
+    await this.createSamples(tenantId, itemId, item.masterTestId, this.requiredSampleTypes(item.masterTest));
   }
 
-  // Create Sample rows, each with its own collection id (COL-…).
-  private async createSamples(tenantId: string, itemId: string, types: string[]): Promise<void> {
+  // Create Sample rows, each with its own collection id (COL-…) and the
+  // container resolved for that sample type (lab override honoured; null when
+  // no container maps — collection then shows the bare sample type).
+  private async createSamples(tenantId: string, itemId: string, masterTestId: string, types: string[]): Promise<void> {
     if (types.length === 0) return;
     const labNumber = await this.numbers.labNumberFor(tenantId);
-    const data: Array<{ invoiceItemId: string; sampleType: string; number: string }> = [];
+    const data: Array<{ invoiceItemId: string; sampleType: string; number: string; containerId: string | null }> = [];
     for (const sampleType of types) {
-      data.push({ invoiceItemId: itemId, sampleType, number: await this.numbers.assign('SAMPLE', tenantId, labNumber) });
+      data.push({
+        invoiceItemId: itemId,
+        sampleType,
+        number: await this.numbers.assign('SAMPLE', tenantId, labNumber),
+        containerId: await this.containers.containerIdForSample(tenantId, masterTestId, sampleType),
+      });
     }
     await this.prisma.sample.createMany({ data });
   }
@@ -104,7 +115,7 @@ export class WorkflowService {
         masterTest: { select: { sampleType: true } },
         samples: {
           orderBy: { createdAt: 'asc' },
-          include: { collectedBy: { select: { name: true } } },
+          include: { collectedBy: { select: { name: true } }, container: true },
         },
       },
     });
@@ -142,6 +153,17 @@ export class WorkflowService {
         condition: s.condition,
         remarks: s.remarks,
         collectedByName: s.collectedBy?.name ?? null,
+        // Container (tube) info for the checklist / label / cap-colour chip.
+        containerId: s.containerId,
+        containerName: s.container?.name ?? null,
+        capColour: s.container?.capColour ?? null,
+        additive: s.container?.additive ?? null,
+        volume: s.container?.volume ?? null,
+        sterile: s.container?.sterile ?? null,
+        rejectedAt: s.rejectedAt,
+        rejectReason: s.rejectReason,
+        rejectRemarks: s.rejectRemarks,
+        rejectedCount: s.rejectedCount,
       })),
     };
   }
@@ -189,6 +211,8 @@ export class WorkflowService {
           condition: dto.condition,
           remarks: dto.remarks,
           serial,
+          // A collector may collect into an alternative container — stamp it.
+          ...(dto.containerId ? { containerId: dto.containerId } : {}),
         },
       });
       await this.audit.log({
@@ -197,30 +221,171 @@ export class WorkflowService {
         action: 'SAMPLE_COLLECT',
         entity: 'Sample',
         entityId: sampleId,
-        meta: { serial, sampleType: sample.sampleType, itemId },
+        meta: { serial, sampleType: sample.sampleType, itemId, containerId: dto.containerId ?? sample.containerId },
       });
     }
 
-    // Advance the item when all its samples are collected.
-    const remaining = await this.prisma.sample.count({ where: { invoiceItemId: itemId, collected: false } });
-    if (remaining === 0 && sample.invoiceItem.status === WorkflowStatus.PENDING) {
-      const last = await this.prisma.sample.findFirst({
-        where: { invoiceItemId: itemId },
-        orderBy: { collectedAt: 'desc' },
-      });
-      await this.prisma.invoiceItem.update({
-        where: { id: itemId },
-        data: {
-          status: WorkflowStatus.COLLECTED,
-          collectedAt: last?.collectedAt ?? new Date(),
-          sampleCondition: last?.condition ?? undefined,
-          barcode: last?.serial ?? undefined,
-        },
-      });
-      await this.audit.log({ userId: actorId, tenantId, action: 'WORKFLOW_COLLECTED', entity: 'InvoiceItem', entityId: itemId });
-    }
-
+    await this.advanceItemIfCollected(tenantId, itemId, actorId);
     return this.itemRow(itemId);
+  }
+
+  // Advance an item to COLLECTED once all its samples are in. Shared by the
+  // per-sample, group, and legacy collect paths.
+  private async advanceItemIfCollected(tenantId: string, itemId: string, actorId: string): Promise<void> {
+    const item = await this.prisma.invoiceItem.findUnique({ where: { id: itemId }, select: { status: true } });
+    if (!item || item.status !== WorkflowStatus.PENDING) return;
+    const remaining = await this.prisma.sample.count({ where: { invoiceItemId: itemId, collected: false } });
+    if (remaining > 0) return;
+    const last = await this.prisma.sample.findFirst({ where: { invoiceItemId: itemId }, orderBy: { collectedAt: 'desc' } });
+    await this.prisma.invoiceItem.update({
+      where: { id: itemId },
+      data: {
+        status: WorkflowStatus.COLLECTED,
+        collectedAt: last?.collectedAt ?? new Date(),
+        sampleCondition: last?.condition ?? undefined,
+        barcode: last?.serial ?? undefined,
+      },
+    });
+    await this.audit.log({ userId: actorId, tenantId, action: 'WORKFLOW_COLLECTED', entity: 'InvoiceItem', entityId: itemId });
+  }
+
+  // Collect a whole container at once — the consolidated checklist row (same
+  // tube may serve several tests across the visit). All given samples share one
+  // accession serial and collection time/condition; each parent item advances
+  // when its samples are all in. Idempotent per sample.
+  async collectContainerGroup(tenantId: string, sampleIds: string[], dto: CollectSampleDto, actorId: string) {
+    const ids = Array.from(new Set(sampleIds));
+    if (ids.length === 0) throw new BadRequestException('No samples to collect');
+    const samples = await this.prisma.sample.findMany({
+      where: { id: { in: ids }, invoiceItem: { invoice: { tenantId } } },
+      select: { id: true, collected: true, sampleType: true, invoiceItemId: true },
+    });
+    if (samples.length === 0) throw new NotFoundException('Samples not found');
+    const when = dto.collectedAt ? new Date(dto.collectedAt) : new Date();
+    const serial = await this.nextSerial(tenantId, when); // one shared serial for the tube
+    const itemIds = new Set<string>();
+    for (const s of samples) {
+      itemIds.add(s.invoiceItemId);
+      if (s.collected) continue;
+      await this.prisma.sample.update({
+        where: { id: s.id },
+        data: { collected: true, collectedAt: when, collectedById: actorId, condition: dto.condition, remarks: dto.remarks, serial, ...(dto.containerId ? { containerId: dto.containerId } : {}) },
+      });
+      await this.audit.log({ userId: actorId, tenantId, action: 'SAMPLE_COLLECT', entity: 'Sample', entityId: s.id, meta: { serial, sampleType: s.sampleType, grouped: true } });
+    }
+    for (const itemId of itemIds) await this.advanceItemIfCollected(tenantId, itemId, actorId);
+    return { ok: true, serial, collected: samples.length };
+  }
+
+  // Reject a collected sample (wrong tube, insufficient, clotted, haemolysed,
+  // leaking…). The sample is set back to uncollected so the test re-enters
+  // Collection (recollection), the reason/who/when are recorded, the prior serial
+  // is kept in the audit meta, and the parent item is reopened to PENDING. Full
+  // audit of previous → new state.
+  async rejectSample(tenantId: string, sampleId: string, dto: RejectSampleDto, actorId: string) {
+    const sample = await this.prisma.sample.findFirst({
+      where: { id: sampleId, invoiceItem: { invoice: { tenantId } } },
+      include: { invoiceItem: { select: { id: true, status: true } } },
+    });
+    if (!sample) throw new NotFoundException('Sample not found');
+    const itemId = sample.invoiceItem.id;
+    const prevSerial = sample.serial;
+    const prevStatus = sample.invoiceItem.status;
+
+    await this.prisma.sample.update({
+      where: { id: sampleId },
+      data: {
+        collected: false,
+        collectedAt: null,
+        serial: null, // a fresh serial is minted on recollection
+        condition: 'Rejected',
+        rejectedAt: new Date(),
+        rejectedById: actorId,
+        rejectReason: dto.reason,
+        rejectRemarks: dto.remarks,
+        rejectedCount: { increment: 1 },
+      },
+    });
+
+    // Reopen the test to Collection so the affected sample is re-drawn. Entered
+    // results, if any, are preserved on the item (not cleared).
+    if (prevStatus !== WorkflowStatus.PENDING && prevStatus !== WorkflowStatus.VERIFIED) {
+      await this.prisma.invoiceItem.update({ where: { id: itemId }, data: { status: WorkflowStatus.PENDING } });
+    }
+
+    await this.audit.log({
+      userId: actorId,
+      tenantId,
+      action: 'SAMPLE_REJECT',
+      entity: 'Sample',
+      entityId: sampleId,
+      meta: { reason: dto.reason, remarks: dto.remarks ?? null, prevSerial, fromStatus: prevStatus, toStatus: WorkflowStatus.PENDING, itemId },
+    });
+    return this.itemRow(itemId);
+  }
+
+  // Container-wise consolidated collection checklist for one visit: samples
+  // across all the visit's tests grouped by container (a shared tube counts
+  // once). One row per container with its underlying samples + collect state.
+  async visitCollection(tenantId: string, invoiceId: string) {
+    const invoice = await this.prisma.invoice.findFirst({ where: { id: invoiceId, tenantId }, select: { id: true } });
+    if (!invoice) throw new NotFoundException('Visit not found');
+    const items = await this.prisma.invoiceItem.findMany({ where: { invoiceId, cancelledAt: null }, select: { id: true } });
+    for (const it of items) await this.ensureSamples(tenantId, it.id);
+
+    const samples = await this.prisma.sample.findMany({
+      where: { invoiceItem: { invoiceId, cancelledAt: null } },
+      include: { container: true, invoiceItem: { select: { id: true, testName: true, number: true } }, collectedBy: { select: { name: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const groups = new Map<string, any>();
+    for (const s of samples) {
+      const key = s.containerId ?? `TYPE:${s.sampleType.toUpperCase()}`;
+      let g = groups.get(key);
+      if (!g) {
+        g = {
+          key,
+          containerId: s.containerId,
+          containerName: s.container?.name ?? s.sampleType.toUpperCase(),
+          sampleType: s.container?.sampleType ?? s.sampleType,
+          capColour: s.container?.capColour ?? null,
+          additive: s.container?.additive ?? null,
+          volume: s.container?.volume ?? null,
+          sterile: s.container?.sterile ?? null,
+          tests: [] as Array<{ itemId: string; testName: string; number: string | null }>,
+          samples: [] as any[],
+        };
+        groups.set(key, g);
+      }
+      if (!g.tests.some((t: any) => t.itemId === s.invoiceItem.id)) {
+        g.tests.push({ itemId: s.invoiceItem.id, testName: s.invoiceItem.testName, number: s.invoiceItem.number });
+      }
+      g.samples.push({
+        id: s.id,
+        number: s.number,
+        sampleType: s.sampleType,
+        serial: s.serial,
+        collected: s.collected,
+        collectedAt: s.collectedAt,
+        condition: s.condition,
+        remarks: s.remarks,
+        collectedByName: s.collectedBy?.name ?? null,
+        rejectedAt: s.rejectedAt,
+        rejectReason: s.rejectReason,
+        rejectRemarks: s.rejectRemarks,
+        rejectedCount: s.rejectedCount,
+        testName: s.invoiceItem.testName,
+      });
+    }
+
+    const rows = Array.from(groups.values()).map((g) => ({
+      ...g,
+      total: g.samples.length,
+      collected: g.samples.filter((x: any) => x.collected).length,
+      pending: g.samples.filter((x: any) => !x.collected).length,
+    }));
+    return rows;
   }
 
   // Add ad-hoc samples to a test. Each becomes an uncollected Sample row that
@@ -246,7 +411,7 @@ export class WorkflowService {
     if (types.length === 0) throw new BadRequestException('Provide at least one sample type');
 
     await this.ensureSamples(tenantId, itemId); // materialise predefined rows first
-    await this.createSamples(tenantId, itemId, types);
+    await this.createSamples(tenantId, itemId, item.masterTestId, types);
 
     // Reopen to Collection if it had already moved on, so the new sample gets
     // collected (results already entered stay on the row untouched).
@@ -311,9 +476,18 @@ export class WorkflowService {
       this.prisma.invoiceItem.findMany({
         where,
         include: {
-          invoice: { select: { number: true, visitNumber: true, createdAt: true, patient: { select: { name: true, age: true, gender: true } } } },
-          masterTest: { select: { unit: true, refRangeLow: true, refRangeHigh: true, refRangeText: true } },
-          samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
+          invoice: { select: { number: true, visitNumber: true, createdAt: true, patient: { select: { name: true, age: true, gender: true, pregnant: true } } } },
+          masterTest: {
+            select: {
+              unit: true,
+              refRangeLow: true,
+              refRangeHigh: true,
+              refRangeText: true,
+              parameters: { where: { isActive: true }, orderBy: { sortOrder: 'asc' }, select: { id: true, name: true, unit: true, resultType: true, refLow: true, refHigh: true, refText: true } },
+            },
+          },
+          paramResults: { orderBy: { sortOrder: 'asc' } },
+          samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } }, container: true } },
         },
         orderBy: { invoice: { createdAt: 'asc' } },
         ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
@@ -330,9 +504,11 @@ export class WorkflowService {
       this.prisma.invoiceItem.findMany({
         where,
         include: {
-          invoice: { select: { number: true, visitNumber: true, patient: { select: { name: true, age: true, gender: true } } } },
+          invoice: { select: { number: true, visitNumber: true, patient: { select: { name: true, age: true, gender: true, pregnant: true } } } },
           enteredBy: { select: { name: true } },
-          samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } } } },
+          masterTest: { select: { unit: true } },
+          paramResults: { orderBy: { sortOrder: 'asc' } },
+          samples: { orderBy: { createdAt: 'asc' }, include: { collectedBy: { select: { name: true } }, container: true } },
         },
         orderBy: { enteredAt: 'asc' },
         ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
@@ -404,8 +580,19 @@ export class WorkflowService {
     return this.transition(tenantId, itemId, WorkflowStatus.RECEIVED, actorId, [WorkflowStatus.COLLECTED]);
   }
 
+  // Enter a result. Single-value tests send resultValue; multi-parameter tests
+  // send parameters[]. H/L (and critical HH/LL) flags and the applied reference
+  // range are ALWAYS computed server-side from the patient's demographics (item
+  // 4) and snapshotted, so result entry, verification and the report agree.
   async enterResult(tenantId: string, itemId: string, dto: EnterResultDto, actorId: string) {
-    const item = await this.getItem(tenantId, itemId);
+    const item = await this.prisma.invoiceItem.findFirst({
+      where: { id: itemId, invoice: { tenantId } },
+      include: {
+        invoice: { select: { patient: { select: { gender: true, age: true, pregnant: true } } } },
+        masterTest: { select: { unit: true, refRangeLow: true, refRangeHigh: true, refRangeText: true } },
+      },
+    });
+    if (!item) throw new NotFoundException('Test item not found');
     const allowed: WorkflowStatus[] = [
       WorkflowStatus.COLLECTED,
       WorkflowStatus.RECEIVED,
@@ -415,21 +602,84 @@ export class WorkflowService {
     if (!allowed.includes(item.status)) {
       throw new BadRequestException('Sample must be collected before entering results');
     }
-    const updated = await this.prisma.invoiceItem.update({
-      where: { id: itemId },
-      data: {
-        resultValue: dto.resultValue,
-        resultUnit: dto.resultUnit,
-        refRange: dto.refRange,
-        resultFlag: dto.resultFlag,
-        resultNote: dto.resultNote,
-        status: WorkflowStatus.RESULTED,
-        enteredById: actorId,
-        enteredAt: new Date(),
-      },
-    });
-    await this.audit.log({ userId: actorId, tenantId, action: 'RESULT_ENTER', entity: 'InvoiceItem', entityId: itemId });
-    return updated;
+
+    const p = item.invoice.patient;
+    const demo = { gender: p.gender, age: p.age, pregnant: p.pregnant };
+    const hasParams = Array.isArray(dto.parameters) && dto.parameters.length > 0;
+
+    if (hasParams) {
+      // Per-parameter: resolve + flag each against its reference ranges, snapshot.
+      const defs = await this.prisma.testParameter.findMany({ where: { masterTestId: item.masterTestId } });
+      const byId = new Map(defs.map((d) => [d.id, d]));
+      const rows = [] as Prisma.InvoiceItemResultCreateManyInput[];
+      for (let i = 0; i < dto.parameters!.length; i++) {
+        const pr = dto.parameters![i];
+        const def = pr.parameterId ? byId.get(pr.parameterId) : undefined;
+        const legacy = def ? { refLow: def.refLow, refHigh: def.refHigh, refText: def.refText } : undefined;
+        const value = pr.value ?? null;
+        const { range, flag } = pr.parameterId
+          ? await this.ranges.applyForParameter(pr.parameterId, value, demo, legacy)
+          : { range: { refLow: null, refHigh: null, criticalLow: null, criticalHigh: null, refText: null, display: null }, flag: null };
+        rows.push({
+          invoiceItemId: itemId,
+          parameterId: pr.parameterId ?? null,
+          name: pr.name,
+          value,
+          unit: pr.unit ?? def?.unit ?? null,
+          refRange: range.display,
+          refLow: range.refLow,
+          refHigh: range.refHigh,
+          criticalLow: range.criticalLow,
+          criticalHigh: range.criticalHigh,
+          flag,
+          note: pr.note ?? null,
+          sortOrder: i,
+        });
+      }
+      const anyAbnormal = rows.some((r) => this.ranges.isAbnormal(r.flag ?? null));
+      await this.prisma.$transaction([
+        this.prisma.invoiceItemResult.deleteMany({ where: { invoiceItemId: itemId } }),
+        this.prisma.invoiceItemResult.createMany({ data: rows }),
+        this.prisma.invoiceItem.update({
+          where: { id: itemId },
+          // Clear the single-value columns so the report reads paramResults.
+          data: {
+            resultValue: null,
+            resultUnit: null,
+            refRange: null,
+            resultFlag: anyAbnormal ? 'H' : 'N', // summary marker only
+            resultNote: dto.resultNote ?? null,
+            status: WorkflowStatus.RESULTED,
+            enteredById: actorId,
+            enteredAt: new Date(),
+          },
+        }),
+      ]);
+    } else {
+      // Single value: resolve + flag against the master test's ranges.
+      const value = dto.resultValue ?? null;
+      const legacy = { refLow: item.masterTest.refRangeLow, refHigh: item.masterTest.refRangeHigh, refText: item.masterTest.refRangeText };
+      const { range, flag } = await this.ranges.applyForMasterTest(item.masterTestId, value, demo, legacy);
+      await this.prisma.$transaction([
+        this.prisma.invoiceItemResult.deleteMany({ where: { invoiceItemId: itemId } }),
+        this.prisma.invoiceItem.update({
+          where: { id: itemId },
+          data: {
+            resultValue: value,
+            resultUnit: dto.resultUnit ?? item.masterTest.unit ?? null,
+            refRange: range.display ?? dto.refRange ?? null,
+            resultFlag: flag ?? dto.resultFlag ?? null,
+            resultNote: dto.resultNote ?? null,
+            status: WorkflowStatus.RESULTED,
+            enteredById: actorId,
+            enteredAt: new Date(),
+          },
+        }),
+      ]);
+    }
+
+    await this.audit.log({ userId: actorId, tenantId, action: 'RESULT_ENTER', entity: 'InvoiceItem', entityId: itemId, meta: { multiParameter: hasParams } });
+    return this.prisma.invoiceItem.findUnique({ where: { id: itemId }, include: { paramResults: { orderBy: { sortOrder: 'asc' } } } });
   }
 
   async verify(tenantId: string, itemId: string, actorId: string) {

@@ -3,7 +3,7 @@ import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
 import { paginated } from '../common/api-response';
 import { Roles } from '../common/roles.decorator';
-import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto, SendBackDto } from './dto';
+import { AddSamplesDto, CollectDto, CollectGroupDto, CollectSampleDto, EnterResultDto, RejectSampleDto, SendBackDto } from './dto';
 import { WorkflowService } from './workflow.service';
 
 @Controller('workflow')
@@ -37,11 +37,32 @@ export class WorkflowController {
     return this.workflow.collect(this.tenantOf(user), itemId, dto, user.sub);
   }
 
+  // Container-wise consolidated collection checklist for one visit.
+  @Get('visits/:invoiceId/collection')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.COLLECTOR)
+  visitCollection(@Param('invoiceId') invoiceId: string, @CurrentUser() user: AuthUser) {
+    return this.workflow.visitCollection(this.tenantOf(user), invoiceId);
+  }
+
   // Collect one physical sample (per-sample, partial collection).
   @Post('samples/:sampleId/collect')
   @Roles(Role.ADMIN, Role.COLLECTOR)
   collectSample(@Param('sampleId') sampleId: string, @Body() dto: CollectSampleDto, @CurrentUser() user: AuthUser) {
     return this.workflow.collectSample(this.tenantOf(user), sampleId, dto, user.sub);
+  }
+
+  // Collect a whole consolidated container (several samples sharing one tube).
+  @Post('samples/collect-group')
+  @Roles(Role.ADMIN, Role.COLLECTOR)
+  collectGroup(@Body() dto: CollectGroupDto, @CurrentUser() user: AuthUser) {
+    return this.workflow.collectContainerGroup(this.tenantOf(user), dto.sampleIds, dto, user.sub);
+  }
+
+  // Reject a collected sample/container → recollection (reason + audit).
+  @Post('samples/:sampleId/reject')
+  @Roles(Role.ADMIN, Role.COLLECTOR, Role.TECHNICIAN)
+  rejectSample(@Param('sampleId') sampleId: string, @Body() dto: RejectSampleDto, @CurrentUser() user: AuthUser) {
+    return this.workflow.rejectSample(this.tenantOf(user), sampleId, dto, user.sub);
   }
 
   // Add ad-hoc samples to a test (at collection time or afterwards — reopens the

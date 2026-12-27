@@ -27,6 +27,12 @@ interface Sample {
   condition: string | null;
   remarks: string | null;
   collectedByName: string | null;
+  // Container (tube) resolved for this sample — shown as a cap-colour chip.
+  containerName?: string | null;
+  capColour?: string | null;
+  additive?: string | null;
+  volume?: string | null;
+  rejectedCount?: number | null;
 }
 
 interface QueueItem {
@@ -51,9 +57,27 @@ interface QueueItem {
 const CONDITIONS = ['Good', 'Haemolysed', 'Clotted', 'Insufficient', 'Lipaemic', 'Icteric', 'Rejected'].map((c) => ({ value: c, label: c }));
 // Suggestions for the ad-hoc "Add sample" control (free text / custom allowed).
 const COMMON_SAMPLE_TYPES = ['BLOOD', 'SERUM', 'PLASMA', 'URINE', 'STOOL', 'SWAB', 'SEMEN', 'SPUTUM', 'CSF', 'OTHER'];
+// Standard rejection reasons (sample sent back for recollection).
+const REJECT_REASONS = [
+  { value: 'WRONG_TUBE', label: 'Wrong tube / container' },
+  { value: 'INSUFFICIENT', label: 'Insufficient quantity' },
+  { value: 'CLOTTED', label: 'Clotted' },
+  { value: 'HAEMOLYSED', label: 'Haemolysed' },
+  { value: 'LEAKING', label: 'Leaking / damaged' },
+  { value: 'OTHER', label: 'Other' },
+];
 const sampleLabel = (s: string) => s.split('_').join(' ');
 const normType = (s: string) => s.trim().toUpperCase().replace(/\s+/g, '_');
 const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+// Map a cap-colour name to a CSS colour for the chip dot; unknown names pass
+// through (CSS named colours work), falling back to grey.
+function capColourCss(name?: string | null): string {
+  if (!name) return '#cbd5e1';
+  const key = name.trim().toLowerCase();
+  const map: Record<string, string> = { gold: '#d4af37', 'light blue': '#7dd3fc', grey: '#9ca3af', gray: '#9ca3af', purple: '#a855f7', lavender: '#c4b5fd' };
+  return map[key] ?? key.replace(/\s+/g, '');
+}
 
 export function CollectionPage() {
   const qc = useQueryClient();
@@ -65,6 +89,9 @@ export function CollectionPage() {
   const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
   const [staged, setStaged] = useState<string[]>([]); // ad-hoc sample types to add
   const [newType, setNewType] = useState('');
+  const [rejectSample, setRejectSample] = useState<Sample | null>(null);
+  const [rejectReason, setRejectReason] = useState('WRONG_TUBE');
+  const [rejectRemarks, setRejectRemarks] = useState('');
 
   const list = useServerPaged<QueueItem>(['collection'], '/workflow/collection');
 
@@ -99,6 +126,12 @@ export function CollectionPage() {
   const advance = useMutation({
     mutationFn: () => unwrap(api.post(`/workflow/items/${detail!.id}/collect`, {})),
     onSuccess: () => { setDetail(null); invalidateQueues(); },
+  });
+
+  // Reject a collected sample → it returns to Collection for recollection.
+  const reject = useMutation({
+    mutationFn: () => unwrap<QueueItem>(api.post(`/workflow/samples/${rejectSample!.id}/reject`, { reason: rejectReason, remarks: rejectRemarks || undefined })),
+    onSuccess: (row) => { setDetail(row); setRejectSample(null); setRejectRemarks(''); setRejectReason('WRONG_TUBE'); invalidateQueues(); },
   });
 
   const stageType = () => {
@@ -216,9 +249,16 @@ export function CollectionPage() {
                   <div key={s.id} className={`lx-sample-card ${s.collected ? 'collected' : ''}`}>
                     <div className="lx-sample-head">
                       <span className="lx-badge lx-badge-info">{sampleLabel(s.sampleType)}</span>
+                      {s.containerName && (
+                        <span className="lx-badge" title={[s.additive, s.volume].filter(Boolean).join(' · ')} style={{ background: 'var(--lx-surface-2)', color: 'var(--lx-text)' }}>
+                          <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', marginRight: 6, verticalAlign: 'middle', background: capColourCss(s.capColour), border: '1px solid rgba(0,0,0,.2)' }} />
+                          {s.containerName}
+                        </span>
+                      )}
                       {s.collected
                         ? <span className="lx-badge lx-badge-success"><i className="bi bi-check-circle me-1" />Collected</span>
                         : <span className="lx-badge lx-badge-muted">Pending</span>}
+                      {!!s.rejectedCount && <span className="lx-badge lx-badge-warning" title="Recollected after rejection">Recollected ×{s.rejectedCount}</span>}
                     </div>
 
                     {s.collected ? (
@@ -231,9 +271,12 @@ export function CollectionPage() {
                           <DetailField label="Collected by">{s.collectedByName || '—'}</DetailField>
                           {s.remarks ? <DetailField label="Remarks" span>{s.remarks}</DetailField> : null}
                         </DetailGrid>
-                        <div className="mt-2">
+                        <div className="mt-2 d-flex gap-2">
                           <Button size="sm" variant="outline-primary" onClick={() => printLabel(s)}>
                             <i className="bi bi-upc-scan me-1" /> Print label
+                          </Button>
+                          <Button size="sm" variant="outline-danger" onClick={() => setRejectSample(s)}>
+                            <i className="bi bi-x-octagon me-1" /> Reject / recollect
                           </Button>
                         </div>
                       </>
@@ -335,6 +378,29 @@ export function CollectionPage() {
           qc.invalidateQueries({ queryKey: ['visits'] });
         }}
       />
+
+      {/* Reject a collected sample → recollection. */}
+      <Drawer
+        open={!!rejectSample}
+        onClose={() => setRejectSample(null)}
+        width={440}
+        icon="bi-x-octagon"
+        title={rejectSample ? `Reject ${sampleLabel(rejectSample.sampleType)} ${rejectSample.number ?? ''}`.trim() : ''}
+        footer={
+          <>
+            <Button variant="light" className="border" onClick={() => setRejectSample(null)}>Cancel</Button>
+            <Button variant="outline-danger" disabled={reject.isPending} onClick={() => reject.mutate()}>
+              {reject.isPending ? 'Rejecting…' : 'Reject & recollect'}
+            </Button>
+          </>
+        }
+      >
+        <p className="lx-page-sub">The sample returns to Collection for a fresh draw. A new collection ID and label are issued on recollection; results already entered are kept.</p>
+        <label className="form-label fw-semibold">Reason</label>
+        <SearchableSelect value={rejectReason} onChange={setRejectReason} options={REJECT_REASONS} />
+        <label className="form-label fw-semibold mt-3">Remarks <span className="text-muted">(optional)</span></label>
+        <input className="form-control form-control-sm" value={rejectRemarks} onChange={(e) => setRejectRemarks(e.target.value)} placeholder="e.g. clotted on arrival" />
+      </Drawer>
     </>
   );
 }
