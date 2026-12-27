@@ -16,6 +16,7 @@ export const NAV: NavItem[] = [
   { to: '/tenants', label: 'Labs', icon: 'bi-building', roles: ['SUPER_ADMIN'], section: 'Platform' },
   { to: '/library', label: 'Master Library', icon: 'bi-journal-medical', roles: ['SUPER_ADMIN'], section: 'Platform' },
   { to: '/masters/units', label: 'Units', icon: 'bi-rulers', roles: ['SUPER_ADMIN'], section: 'Platform' },
+  { to: '/masters/containers', label: 'Containers', icon: 'bi-eyedropper', roles: ['SUPER_ADMIN'], section: 'Platform' },
 
   // Tenant workspace (top-level)
   { to: '/', label: 'Dashboard', icon: 'bi-grid-1x2', roles: ALL_TENANT, section: 'Lab' },
@@ -30,6 +31,7 @@ export const NAV: NavItem[] = [
   // Administration
   { to: '/catalog', label: 'Test Catalog', icon: 'bi-list-check', roles: ['ADMIN'], section: 'Administration' },
   { to: '/masters/units', label: 'Units', icon: 'bi-rulers', roles: ['ADMIN'], section: 'Administration' },
+  { to: '/masters/containers', label: 'Containers', icon: 'bi-eyedropper', roles: ['ADMIN'], section: 'Administration' },
   { to: '/staff', label: 'Staff & Roles', icon: 'bi-person-badge', roles: ['ADMIN'], section: 'Administration' },
   { to: '/audit', label: 'Audit Trail', icon: 'bi-shield-check', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], section: 'Administration' },
 ];

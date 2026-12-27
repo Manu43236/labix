@@ -19,6 +19,7 @@ import { ReportViewPage } from './features/reports/ReportViewPage';
 import { StaffPage } from './features/staff/StaffPage';
 import { AuditPage } from './features/audit/AuditPage';
 import { UnitsPage } from './features/masters/UnitsPage';
+import { ContainersPage } from './features/masters/ContainersPage';
 
 // Guards a protected area. Unauthenticated users go to `loginPath`
 // (tenant → /login, platform → /super-admin/login). Wrong role → home.
@@ -52,7 +53,6 @@ export function App() {
         <Route path="/tenants" element={<TenantsPage />} />
         <Route path="/tenants/:id" element={<TenantDetailPage />} />
         <Route path="/library" element={<MasterLibraryPage />} />
-        <Route path="/masters/units" element={<UnitsPage />} />
       </Route>
 
       {/* Tenant app — unauth redirects to the lab login */}
@@ -78,6 +78,7 @@ export function App() {
         <Route path="/reports/:invoiceId" element={<ReportViewPage />} />
         <Route path="/staff" element={<StaffPage />} />
         <Route path="/masters/units" element={<UnitsPage />} />
+        <Route path="/masters/containers" element={<ContainersPage />} />
         <Route path="/audit" element={<AuditPage />} />
       </Route>
 

@@ -34,30 +34,72 @@ export class WorkflowService {
   }
 
   // Required sample types for a test: the test's sampleTypes list, else its
-  // legacy single sampleType.
+  // legacy single sampleType. De-duplicated (normalised) so one required
+  // container of a given type yields exactly one sample row.
   private requiredSampleTypes(master: { sampleType: string; sampleTypes: string | null }): string[] {
+    let types: string[] = [master.sampleType];
     if (master.sampleTypes) {
       try {
         const parsed = JSON.parse(master.sampleTypes);
-        if (Array.isArray(parsed) && parsed.length) return parsed.map((s) => String(s));
+        if (Array.isArray(parsed) && parsed.length) types = parsed.map((s) => String(s));
       } catch {
         /* fall through to legacy single */
       }
     }
-    return [master.sampleType];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const t of types) {
+      const key = t.trim().toUpperCase();
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        out.push(t);
+      }
+    }
+    return out;
   }
 
   // Materialise the pending Sample rows for an item from its test's required
   // sample types, if they don't exist yet. Safe for existing orders.
+  //
+  // This runs in the collection-queue READ path, which is hit concurrently (the
+  // Lab Work badge and the Collection list both fetch /workflow/collection at
+  // once). A plain count-then-insert let both callers pass the "no samples yet"
+  // check and insert — producing duplicate samples (e.g. two Purple EDTA tubes
+  // for one CBC). We serialise on the InvoiceItem row (SELECT … FOR UPDATE) and
+  // re-check inside the transaction so exactly one caller materialises.
   private async ensureSamples(tenantId: string, itemId: string): Promise<void> {
-    const existing = await this.prisma.sample.count({ where: { invoiceItemId: itemId } });
-    if (existing > 0) return;
+    if ((await this.prisma.sample.count({ where: { invoiceItemId: itemId } })) > 0) return;
     const item = await this.prisma.invoiceItem.findUnique({
       where: { id: itemId },
       include: { masterTest: { select: { sampleType: true, sampleTypes: true } } },
     });
     if (!item) return;
-    await this.createSamples(tenantId, itemId, item.masterTestId, this.requiredSampleTypes(item.masterTest));
+    const types = this.requiredSampleTypes(item.masterTest);
+    if (types.length === 0) return;
+
+    // Resolve container + lab number (reads) before the critical section.
+    const labNumber = await this.numbers.labNumberFor(tenantId);
+    const resolved: Array<{ sampleType: string; containerId: string | null }> = [];
+    for (const sampleType of types) {
+      resolved.push({ sampleType, containerId: await this.containers.containerIdForSample(tenantId, item.masterTestId, sampleType) });
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // Row lock: a second concurrent queue fetch blocks here, then sees the
+      // samples already created below and bails — no duplicates.
+      await tx.$queryRaw`SELECT id FROM \`InvoiceItem\` WHERE id = ${itemId} FOR UPDATE`;
+      if ((await tx.sample.count({ where: { invoiceItemId: itemId } })) > 0) return;
+      const data: Array<{ invoiceItemId: string; sampleType: string; number: string; containerId: string | null }> = [];
+      for (const r of resolved) {
+        data.push({
+          invoiceItemId: itemId,
+          sampleType: r.sampleType,
+          number: await this.numbers.assign('SAMPLE', tenantId, labNumber, tx),
+          containerId: r.containerId,
+        });
+      }
+      await tx.sample.createMany({ data });
+    });
   }
 
   // Create Sample rows, each with its own collection id (COL-…) and the
