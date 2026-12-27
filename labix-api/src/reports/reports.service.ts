@@ -43,7 +43,7 @@ export class ReportsService {
       enteredBy: it.enteredBy?.name ?? null,
       verifiedBy: it.verifiedBy?.name ?? null,
       verifiedAt: it.verifiedAt,
-      specimens: it.samples.map((s) => ({ sampleType: s.sampleType, serial: s.serial })),
+      specimens: it.samples.map((s) => ({ sampleType: s.sampleType, number: s.number, serial: s.serial })),
     }));
 
     return {

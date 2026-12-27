@@ -166,6 +166,7 @@ export function InvoiceDetail({ id }: { id: string }) {
                     <tr key={it.id} style={itCancelled ? { opacity: 0.6 } : undefined}>
                       <td>
                         <strong style={itCancelled ? { textDecoration: 'line-through' } : undefined}>{it.testName}</strong>
+                        {it.number && <div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{it.number}</div>}
                         {itCancelled && (
                           <div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>
                             {it.cancelReason}

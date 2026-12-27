@@ -6,13 +6,15 @@ import { PrismaService } from '../prisma/prisma.service';
 type Db = Pick<PrismaService, 'counter'> | Prisma.TransactionClient;
 
 // Entities that carry a per-lab human-facing number.
-export type NumberedEntity = 'PATIENT' | 'VISIT' | 'INVOICE' | 'REPORT';
+export type NumberedEntity = 'PATIENT' | 'VISIT' | 'INVOICE' | 'REPORT' | 'SAMPLE' | 'TEST';
 
 export const NUMBER_PREFIX: Record<NumberedEntity, string> = {
   PATIENT: 'PT',
   VISIT: 'VT',
   INVOICE: 'INV',
   REPORT: 'REP',
+  SAMPLE: 'COL', // collection/sample number
+  TEST: 'TS', // ordered test (invoice item)
 };
 
 // Reserved scope for the cross-lab lab-number sequence.

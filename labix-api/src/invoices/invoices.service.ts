@@ -27,21 +27,26 @@ export class InvoicesService {
     });
     const byId = new Map(tenantTests.map((t) => [t.masterTestId, t]));
 
-    const itemsData = dto.items.map((i) => {
+    const itemsBase = dto.items.map((i) => {
       const tt = byId.get(i.masterTestId);
       if (!tt) throw new BadRequestException(`Test ${i.masterTestId} is not enabled for this lab`);
       return { masterTestId: i.masterTestId, testName: tt.masterTest.name, price: tt.price };
     });
 
-    const subtotal = itemsData.reduce((s, i) => s + i.price, 0);
+    const subtotal = itemsBase.reduce((s, i) => s + i.price, 0);
     const discount = dto.discount ?? 0;
     if (discount > subtotal) throw new BadRequestException('Discount cannot exceed subtotal');
     const total = subtotal - discount;
 
     // A new order is a Visit: assign its visit number now; the invoice number is
-    // minted later, on the first payment (see addPayment).
+    // minted later, on the first payment (see addPayment). Each ordered test gets
+    // its own test id (TS-…) at order time.
     const labNumber = await this.numbers.labNumberFor(tenantId);
     const visitNumber = await this.numbers.assign('VISIT', tenantId, labNumber);
+    const itemsData: Array<{ masterTestId: string; testName: string; price: number; number: string }> = [];
+    for (const it of itemsBase) {
+      itemsData.push({ ...it, number: await this.numbers.assign('TEST', tenantId, labNumber) });
+    }
 
     const invoice = await this.prisma.invoice.create({
       data: {
@@ -105,6 +110,9 @@ export class InvoicesService {
       { patient: { name: { contains: search } } },
       { patient: { mobile: { contains: search } } },
       { patient: { number: { contains: search } } },
+      { items: { some: { number: { contains: search } } } }, // test id (TS-…)
+      { items: { some: { samples: { some: { number: { contains: search } } } } } }, // collection id (COL-…)
+      { items: { some: { samples: { some: { serial: { contains: search } } } } } }, // legacy accession serial
     ];
   }
 

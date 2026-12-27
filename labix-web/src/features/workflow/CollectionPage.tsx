@@ -19,6 +19,7 @@ import { CancelDrawer, CancelTarget } from '../invoices/CancelDrawer';
 
 interface Sample {
   id: string;
+  number: string | null; // COL-<lab>-<seq>
   sampleType: string;
   serial: string | null;
   collected: boolean;
@@ -30,6 +31,7 @@ interface Sample {
 
 interface QueueItem {
   id: string;
+  number?: string | null; // TS-<lab>-<seq>
   testName: string;
   price: number;
   status: 'PENDING' | 'COLLECTED';
@@ -107,7 +109,7 @@ export function CollectionPage() {
 
   const columns: Column<QueueItem>[] = [
     { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.patientName}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoiceNumber ?? i.visitNumber}</div></> },
-    { key: 'test', header: 'Test', render: (i) => i.testName },
+    { key: 'test', header: 'Test', render: (i) => <>{i.testName}{i.number && <div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.number}</div>}</> },
     { key: 'samples', header: 'Samples', render: (i) => <span className={`lx-badge ${i.samplesCollected >= i.samplesTotal && i.samplesTotal > 0 ? 'lx-badge-success' : 'lx-badge-info'}`}>{i.samplesCollected} / {i.samplesTotal} collected</span> },
     { key: 'status', header: 'Stage', render: (i) => <WorkflowStatusBadge status={i.status} /> },
   ];
@@ -169,6 +171,7 @@ export function CollectionPage() {
           <>
             <DetailGrid>
               <DetailField label="Patient">{detail.patientName}</DetailField>
+              <DetailField label="Test ID">{detail.number ?? '—'}</DetailField>
               <DetailField label="Mobile">{detail.patientMobile}</DetailField>
               <DetailField label={detail.invoiceNumber ? 'Invoice' : 'Visit'}>{detail.invoiceNumber ?? detail.visitNumber}</DetailField>
               <DetailField label="Entry time">{detail.invoiceCreatedAt ? dateTime(detail.invoiceCreatedAt) : '—'}</DetailField>
@@ -195,7 +198,8 @@ export function CollectionPage() {
                     {s.collected ? (
                       <>
                         <DetailGrid>
-                          <DetailField label="Serial"><strong>{s.serial}</strong></DetailField>
+                          <DetailField label="Collection ID"><strong>{s.number ?? '—'}</strong></DetailField>
+                          <DetailField label="Serial">{s.serial || '—'}</DetailField>
                           <DetailField label="Condition">{s.condition || '—'}</DetailField>
                           <DetailField label="Collected at">{s.collectedAt ? dateTime(s.collectedAt) : '—'}</DetailField>
                           <DetailField label="Collected by">{s.collectedByName || '—'}</DetailField>
@@ -283,8 +287,9 @@ export function CollectionPage() {
               <div className="lx-print-label">
                 <div className="lx-label">
                   <div className="lx-label-name">{detail.patientName}</div>
-                  <div className="lx-label-serial">{labelSample.serial}</div>
+                  <div className="lx-label-serial">{labelSample.number ?? labelSample.serial}</div>
                   <div className="lx-label-row"><span>{sampleLabel(labelSample.sampleType)}</span><span>{detail.testName}</span></div>
+                  <div className="lx-label-row"><span>{labelSample.serial ?? ''}</span><span>{detail.number ?? ''}</span></div>
                   <div className="lx-label-row"><span>{detail.invoiceNumber ?? detail.visitNumber}</span><span>{labelSample.collectedAt ? dateTime(labelSample.collectedAt) : ''}</span></div>
                 </div>
               </div>

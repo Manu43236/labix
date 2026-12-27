@@ -45,7 +45,7 @@ export class WorkflowService {
 
   // Materialise the pending Sample rows for an item from its test's required
   // sample types, if they don't exist yet. Safe for existing orders.
-  private async ensureSamples(itemId: string): Promise<void> {
+  private async ensureSamples(tenantId: string, itemId: string): Promise<void> {
     const existing = await this.prisma.sample.count({ where: { invoiceItemId: itemId } });
     if (existing > 0) return;
     const item = await this.prisma.invoiceItem.findUnique({
@@ -53,10 +53,18 @@ export class WorkflowService {
       include: { masterTest: { select: { sampleType: true, sampleTypes: true } } },
     });
     if (!item) return;
-    const types = this.requiredSampleTypes(item.masterTest);
-    await this.prisma.sample.createMany({
-      data: types.map((sampleType) => ({ invoiceItemId: itemId, sampleType })),
-    });
+    await this.createSamples(tenantId, itemId, this.requiredSampleTypes(item.masterTest));
+  }
+
+  // Create Sample rows, each with its own collection id (COL-…).
+  private async createSamples(tenantId: string, itemId: string, types: string[]): Promise<void> {
+    if (types.length === 0) return;
+    const labNumber = await this.numbers.labNumberFor(tenantId);
+    const data: Array<{ invoiceItemId: string; sampleType: string; number: string }> = [];
+    for (const sampleType of types) {
+      data.push({ invoiceItemId: itemId, sampleType, number: await this.numbers.assign('SAMPLE', tenantId, labNumber) });
+    }
+    await this.prisma.sample.createMany({ data });
   }
 
   // Lab-wise daily serial, e.g. 2612-001: DDMM of the collection date + a
@@ -104,6 +112,7 @@ export class WorkflowService {
     const collectedCount = it.samples.filter((s) => s.collected).length;
     return {
       id: it.id,
+      number: it.number, // TS-<lab>-<seq>
       testName: it.testName,
       price: it.price,
       sampleType: it.masterTest.sampleType, // legacy single (mobile)
@@ -125,6 +134,7 @@ export class WorkflowService {
       movedToResultEntry: it.status !== WorkflowStatus.PENDING,
       samples: it.samples.map((s) => ({
         id: s.id,
+        number: s.number,
         sampleType: s.sampleType,
         serial: s.serial,
         collected: s.collected,
@@ -151,7 +161,7 @@ export class WorkflowService {
         ...(limit ? { skip: ((page ?? 1) - 1) * limit, take: limit } : {}),
       }),
     ]);
-    for (const { id } of items) await this.ensureSamples(id);
+    for (const { id } of items) await this.ensureSamples(tenantId, id);
     const rows = await Promise.all(items.map(({ id }) => this.itemRow(id)));
     return { items: rows.filter((r): r is NonNullable<typeof r> => r !== null), total };
   }
@@ -235,10 +245,8 @@ export class WorkflowService {
       .filter((t) => t.length > 0);
     if (types.length === 0) throw new BadRequestException('Provide at least one sample type');
 
-    await this.ensureSamples(itemId); // materialise predefined rows first
-    await this.prisma.sample.createMany({
-      data: types.map((sampleType) => ({ invoiceItemId: itemId, sampleType })),
-    });
+    await this.ensureSamples(tenantId, itemId); // materialise predefined rows first
+    await this.createSamples(tenantId, itemId, types);
 
     // Reopen to Collection if it had already moved on, so the new sample gets
     // collected (results already entered stay on the row untouched).
@@ -358,7 +366,7 @@ export class WorkflowService {
       return { ...item, idempotent: true };
     }
 
-    await this.ensureSamples(itemId);
+    await this.ensureSamples(tenantId, itemId);
     const when = dto.collectedAt ? new Date(dto.collectedAt) : new Date();
     const pending = await this.prisma.sample.findMany({ where: { invoiceItemId: itemId, collected: false } });
     for (const s of pending) {

@@ -291,6 +291,7 @@ model InvoiceItem {
   id           String         @id @default(uuid())
   invoiceId    String
   invoice      Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  number       String? // human-facing test id, TS-<labNumber>-<seq> (assigned at order time)
   masterTestId String
   masterTest   MasterTest     @relation(fields: [masterTestId], references: [id])
   testName     String // snapshot at order time
@@ -332,6 +333,7 @@ model InvoiceItem {
 
   @@index([invoiceId])
   @@index([status])
+  @@index([number])
 }
 
 // One physical sample required for an invoice item. A test may need several
@@ -341,8 +343,9 @@ model Sample {
   id            String      @id @default(uuid())
   invoiceItemId String
   invoiceItem   InvoiceItem @relation(fields: [invoiceItemId], references: [id], onDelete: Cascade)
+  number        String? // human-facing collection id, COL-<labNumber>-<seq> (assigned at creation)
   sampleType    String // free text (BLOOD, URINE, SEMEN, SPUTUM, ...)
-  serial        String? // lab-wise daily serial, e.g. 2612-001 (assigned at collection)
+  serial        String? // legacy lab-wise daily accession serial, e.g. 2612-001 (assigned at collection)
   collected     Boolean     @default(false)
   collectedAt   DateTime?
   collectedById String?
@@ -354,6 +357,7 @@ model Sample {
 
   @@index([invoiceItemId])
   @@index([serial])
+  @@index([number])
 }
 
 model Payment {

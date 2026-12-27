@@ -14,10 +14,11 @@ import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { useServerPaged } from '../../lib/useServerPaged';
 import { SendBackDrawer, ItemTarget } from './WorkflowActions';
 
-interface SampleInfo { id: string; sampleType: string; serial: string | null; collectedAt: string | null }
+interface SampleInfo { id: string; number?: string | null; sampleType: string; serial: string | null; collectedAt: string | null }
 
 interface VerifyItem {
   id: string;
+  number?: string | null; // TS-<lab>-<seq>
   testName: string;
   resultValue?: string | null;
   resultUnit?: string | null;
@@ -55,7 +56,7 @@ export function VerifyPage() {
 
   const columns: Column<VerifyItem>[] = [
     { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.invoice.patient.name}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoice.number ?? i.invoice.visitNumber}</div></> },
-    { key: 'test', header: 'Test', render: (i) => i.testName },
+    { key: 'test', header: 'Test', render: (i) => <>{i.testName}{i.number && <div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.number}</div>}</> },
     { key: 'result', header: 'Result', render: resultCell },
     { key: 'ref', header: 'Reference', render: (i) => i.refRange || '—' },
     { key: 'by', header: 'Entered By', render: (i) => i.enteredBy?.name ?? '—' },
@@ -117,7 +118,7 @@ export function VerifyPage() {
                 {detail.samples.map((s) => (
                   <div key={s.id} className="lx-sample-prov-row">
                     <span className="lx-badge lx-badge-info">{sampleLabel(s.sampleType)}</span>
-                    <strong>{s.serial ?? '—'}</strong>
+                    <strong>{s.number ?? s.serial ?? '—'}</strong>
                     <span className="text-muted">{s.collectedAt ? dateTime(s.collectedAt) : '—'}</span>
                   </div>
                 ))}

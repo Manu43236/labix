@@ -22,6 +22,8 @@ describe('NumberService.format', () => {
     expect(svc.format('VISIT', 1, 1)).toBe('VT-01-00001');
     expect(svc.format('INVOICE', 1, 23)).toBe('INV-01-00023');
     expect(svc.format('REPORT', 7, 942)).toBe('REP-07-00942');
+    expect(svc.format('SAMPLE', 1, 5)).toBe('COL-01-00005');
+    expect(svc.format('TEST', 1, 5)).toBe('TS-01-00005');
   });
 
   it('grows past the minimum width without truncation or wrap', () => {

@@ -128,6 +128,7 @@ export interface InvoiceSummary {
 
 export interface InvoiceItem {
   id: string;
+  number?: string | null; // TS-<lab>-<seq>
   masterTestId: string;
   testName: string;
   price: number;
@@ -206,7 +207,7 @@ export interface ReportData {
     enteredBy?: string | null;
     verifiedBy?: string | null;
     verifiedAt?: string | null;
-    specimens?: Array<{ sampleType: string; serial: string | null }>;
+    specimens?: Array<{ sampleType: string; number?: string | null; serial: string | null }>;
   }>;
   locked: boolean;
 }

@@ -60,7 +60,7 @@ export function ReportDocument({ data }: { data: ReportData }) {
                         {r.method && <div className="lx-report-method">{r.method}</div>}
                         {r.specimens && r.specimens.length > 0 && (
                           <div className="lx-report-method">
-                            Specimens: {r.specimens.map((s) => `${titleCase(s.sampleType)}${s.serial ? ` ${s.serial}` : ''}`).join(', ')}
+                            Specimens: {r.specimens.map((s) => `${titleCase(s.sampleType)}${(s.number ?? s.serial) ? ` ${s.number ?? s.serial}` : ''}`).join(', ')}
                           </div>
                         )}
                       </td>

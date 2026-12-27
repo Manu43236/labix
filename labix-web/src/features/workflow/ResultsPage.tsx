@@ -20,10 +20,11 @@ const RESULT_FLAGS = [
   { value: 'L', label: 'Low' },
 ];
 
-interface SampleInfo { id: string; sampleType: string; serial: string | null; collectedAt: string | null; collectedByName?: string | null }
+interface SampleInfo { id: string; number?: string | null; sampleType: string; serial: string | null; collectedAt: string | null; collectedByName?: string | null }
 
 interface WorkItem {
   id: string;
+  number?: string | null; // TS-<lab>-<seq>
   testName: string;
   resultValue?: string | null;
   invoice: { number: string | null; visitNumber?: string | null; patient: { name: string; age: number; gender: string } };
@@ -43,7 +44,7 @@ function SampleProvenance({ samples }: { samples?: SampleInfo[] }) {
       {samples.map((s) => (
         <div key={s.id} className="lx-sample-prov-row">
           <span className="lx-badge lx-badge-info">{sampleLabel(s.sampleType)}</span>
-          <strong>{s.serial ?? '—'}</strong>
+          <strong>{s.number ?? s.serial ?? '—'}</strong>
           <span className="text-muted">{s.collectedAt ? dateTime(s.collectedAt) : 'not collected'}</span>
         </div>
       ))}
@@ -67,7 +68,7 @@ export function ResultsPage() {
 
   const columns: Column<WorkItem>[] = [
     { key: 'patient', header: 'Patient', primary: true, render: (i) => <><strong>{i.invoice.patient.name}</strong><div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.invoice.number ?? i.invoice.visitNumber} · {i.invoice.patient.age}y {i.invoice.patient.gender?.[0]}</div></> },
-    { key: 'test', header: 'Test', render: (i) => i.testName },
+    { key: 'test', header: 'Test', render: (i) => <>{i.testName}{i.number && <div className="text-muted" style={{ fontSize: 'var(--lx-text-xs)' }}>{i.number}</div>}</> },
     { key: 'ref', header: 'Reference', render: (i) => `${refText(i.masterTest)} ${i.masterTest.unit ?? ''}`.trim() || '—' },
   ];
 

@@ -106,6 +106,33 @@ async function backfillTenant(tenantId: string, lab: number) {
   await setCounter(tenantId, 'VISIT', vSeq);
   await setCounter(tenantId, 'INVOICE', iSeq);
   await setCounter(tenantId, 'REPORT', rSeq);
+
+  // Tests (TS), in order of their visit's creation.
+  const items = await prisma.invoiceItem.findMany({
+    where: { invoice: { tenantId } },
+    include: { invoice: { select: { createdAt: true } } },
+    orderBy: [{ invoice: { createdAt: 'asc' } }, { id: 'asc' }],
+  });
+  let tSeq = 0;
+  for (const it of items) {
+    if (it.number) { tSeq = Math.max(tSeq, seqOf(it.number)); continue; }
+    tSeq += 1;
+    await prisma.invoiceItem.update({ where: { id: it.id }, data: { number: fmt('TS', lab, tSeq) } });
+  }
+  await setCounter(tenantId, 'TEST', tSeq);
+
+  // Collections / samples (COL), in creation order. The daily `serial` stays as-is.
+  const samples = await prisma.sample.findMany({
+    where: { invoiceItem: { invoice: { tenantId } } },
+    orderBy: { createdAt: 'asc' },
+  });
+  let cSeq = 0;
+  for (const s of samples) {
+    if (s.number) { cSeq = Math.max(cSeq, seqOf(s.number)); continue; }
+    cSeq += 1;
+    await prisma.sample.update({ where: { id: s.id }, data: { number: fmt('COL', lab, cSeq) } });
+  }
+  await setCounter(tenantId, 'SAMPLE', cSeq);
 }
 
 // Trailing numeric block of a formatted id (e.g. REP-01-00042 → 42). Used only
