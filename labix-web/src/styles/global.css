@@ -1133,6 +1133,11 @@ textarea.form-control {
 .lx-param-entry-head,.lx-param-entry-row{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.1fr;gap:.5rem;align-items:center}
 .lx-param-entry-head{font-size:var(--lx-text-xs);text-transform:uppercase;letter-spacing:.04em;font-weight:700;color:var(--lx-text-muted);padding:0 .1rem}
 .lx-param-entry-name{font-weight:600;font-size:var(--lx-text-sm)}
+/* Reference-range editor rows (test catalogue). */
+.lx-range-row{display:flex;gap:.5rem;align-items:flex-start;padding:.5rem;border:1px solid var(--lx-border);border-radius:var(--lx-radius-sm);margin-bottom:.5rem;background:var(--lx-surface-2)}
+.lx-range-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem .5rem;flex:1}
+.lx-range-grid label{display:flex;flex-direction:column;font-size:var(--lx-text-xs);font-weight:600;color:var(--lx-text-muted);gap:.15rem}
+.lx-range-grid .lx-range-text{grid-column:1 / -1}
 
 /* ---------- Printable tube label / sticker ---------- */
 .lx-print-label{display:none}

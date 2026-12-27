@@ -1,13 +1,64 @@
 import 'package:equatable/equatable.dart';
 
-/// A test awaiting collection, as shown in the Collector queue.
+/// One required physical sample/tube for a test, with its container details.
+/// Mirrors the server's itemRow `samples[]` entry (the lookup-array contract).
+class CollectionSample extends Equatable {
+  const CollectionSample({
+    required this.id,
+    this.number,
+    required this.sampleType,
+    this.serial,
+    required this.collected,
+    this.condition,
+    this.containerName,
+    this.capColour,
+    this.additive,
+    this.volume,
+    this.rejectedCount = 0,
+  });
+
+  final String id;
+  final String? number; // COL-<lab>-<seq>
+  final String sampleType;
+  final String? serial;
+  final bool collected;
+  final String? condition;
+  final String? containerName;
+  final String? capColour;
+  final String? additive;
+  final String? volume;
+  final int rejectedCount;
+
+  factory CollectionSample.fromJson(Map<String, dynamic> j) => CollectionSample(
+        id: j['id'] as String,
+        number: j['number'] as String?,
+        sampleType: j['sampleType'] as String,
+        serial: j['serial'] as String?,
+        collected: (j['collected'] as bool?) ?? false,
+        condition: j['condition'] as String?,
+        containerName: j['containerName'] as String?,
+        capColour: j['capColour'] as String?,
+        additive: j['additive'] as String?,
+        volume: j['volume'] as String?,
+        rejectedCount: (j['rejectedCount'] as num?)?.toInt() ?? 0,
+      );
+
+  @override
+  List<Object?> get props => [id, collected, serial, rejectedCount];
+}
+
+/// A test awaiting collection, as shown in the Collector queue. Carries its
+/// per-sample container checklist. `invoiceNumber` is nullable (a visit has no
+/// invoice until first payment) — use [displayNumber].
 class CollectionQueueItem extends Equatable {
   const CollectionQueueItem({
     required this.id,
+    this.number,
     required this.testName,
     required this.sampleType,
     required this.status,
-    required this.invoiceNumber,
+    this.invoiceNumber,
+    this.visitNumber,
     required this.balance,
     required this.patientName,
     required this.patientMobile,
@@ -16,13 +67,18 @@ class CollectionQueueItem extends Equatable {
     this.patientAddress,
     this.scheduledAt,
     this.barcode,
+    this.samplesTotal = 0,
+    this.samplesCollected = 0,
+    this.samples = const [],
   });
 
   final String id;
+  final String? number; // TS-<lab>-<seq>
   final String testName;
   final String sampleType;
   final String status; // PENDING | COLLECTED
-  final String invoiceNumber;
+  final String? invoiceNumber;
+  final String? visitNumber;
   final int balance; // paise
   final String patientName;
   final String patientMobile;
@@ -31,25 +87,44 @@ class CollectionQueueItem extends Equatable {
   final String? patientAddress;
   final DateTime? scheduledAt;
   final String? barcode;
+  final int samplesTotal;
+  final int samplesCollected;
+  final List<CollectionSample> samples;
 
-  factory CollectionQueueItem.fromJson(Map<String, dynamic> j) => CollectionQueueItem(
-        id: j['id'] as String,
-        testName: j['testName'] as String,
-        sampleType: j['sampleType'] as String,
-        status: j['status'] as String,
-        invoiceNumber: j['invoiceNumber'] as String,
-        balance: (j['balance'] as num).toInt(),
-        patientName: j['patientName'] as String,
-        patientMobile: j['patientMobile'] as String,
-        patientAge: (j['patientAge'] as num).toInt(),
-        patientGender: j['patientGender'] as String,
-        patientAddress: j['patientAddress'] as String?,
-        scheduledAt: j['scheduledAt'] != null ? DateTime.tryParse(j['scheduledAt'] as String) : null,
-        barcode: j['barcode'] as String?,
-      );
+  /// Invoice number if minted, else the visit number, else '—'.
+  String get displayNumber => invoiceNumber ?? visitNumber ?? '—';
+
+  factory CollectionQueueItem.fromJson(Map<String, dynamic> j) {
+    final rawSamples = (j['samples'] as List<dynamic>?) ?? const [];
+    return CollectionQueueItem(
+      id: j['id'] as String,
+      number: j['number'] as String?,
+      testName: j['testName'] as String,
+      sampleType: j['sampleType'] as String? ?? '',
+      status: j['status'] as String,
+      invoiceNumber: j['invoiceNumber'] as String?,
+      visitNumber: j['visitNumber'] as String?,
+      balance: (j['balance'] as num?)?.toInt() ?? 0,
+      patientName: j['patientName'] as String,
+      patientMobile: j['patientMobile'] as String,
+      patientAge: (j['patientAge'] as num).toInt(),
+      patientGender: j['patientGender'] as String,
+      patientAddress: j['patientAddress'] as String?,
+      scheduledAt: j['scheduledAt'] != null
+          ? DateTime.tryParse(j['scheduledAt'] as String)
+          : null,
+      barcode: j['barcode'] as String?,
+      samplesTotal: (j['samplesTotal'] as num?)?.toInt() ?? rawSamples.length,
+      samplesCollected: (j['samplesCollected'] as num?)?.toInt() ?? 0,
+      samples: rawSamples
+          .map((e) => CollectionSample.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
 
   @override
-  List<Object?> get props => [id, status, barcode];
+  List<Object?> get props =>
+      [id, status, barcode, samplesCollected, samplesTotal];
 }
 
 /// A captured collection waiting to reach the server. Persisted locally so the

@@ -113,9 +113,10 @@ class _QueueCard extends StatelessWidget {
               Text('${item.patientAge}y · ${Fmt.titleCase(item.patientGender)} · ${item.patientMobile}',
                   style: const TextStyle(color: LabixColors.textMuted, fontSize: 13)),
               const Divider(height: 18),
-              _row(Icons.science_outlined, '${item.testName} · ${item.sampleType}'),
+              _row(Icons.science_outlined,
+                  '${item.testName}${item.samplesTotal > 0 ? ' · ${item.samplesCollected}/${item.samplesTotal} samples' : ' · ${item.sampleType}'}'),
               _row(Icons.receipt_long_outlined,
-                  '${item.invoiceNumber} · Balance ${Fmt.rupees(item.balance)}'),
+                  '${item.displayNumber} · Balance ${Fmt.rupees(item.balance)}'),
               if (item.patientAddress != null && item.patientAddress!.isNotEmpty)
                 _row(Icons.location_on_outlined, item.patientAddress!),
               _row(Icons.schedule, Fmt.shortTime(item.scheduledAt)),

@@ -15,6 +15,8 @@ const _flagColor = {
   'H': LabixColors.danger,
   'L': LabixColors.warning,
   'N': LabixColors.success,
+  'HH': LabixColors.danger, // critical high
+  'LL': LabixColors.danger, // critical low
 };
 
 /// Pathologist verification — review entered results and approve.
@@ -79,7 +81,7 @@ class _VerifyCardState extends ConsumerState<_VerifyCard> {
   @override
   Widget build(BuildContext context) {
     final it = widget.item;
-    final abnormal = it.resultFlag == 'H' || it.resultFlag == 'L';
+    final abnormal = it.resultFlag == 'H' || it.resultFlag == 'L' || it.resultFlag == 'HH' || it.resultFlag == 'LL' || it.abnormalCount > 0;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
@@ -93,7 +95,9 @@ class _VerifyCardState extends ConsumerState<_VerifyCard> {
                   child: Text(it.testName, style: const TextStyle(fontWeight: FontWeight.w800, color: LabixColors.navy, fontSize: 15.5)),
                 ),
                 Text(
-                  '${it.resultValue ?? '—'} ${it.resultUnit ?? ''}',
+                  it.isMulti
+                      ? '${it.paramCount} params${it.abnormalCount > 0 ? ' · ${it.abnormalCount}!' : ''}'
+                      : '${it.resultValue ?? '—'} ${it.resultUnit ?? ''}',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
@@ -112,7 +116,7 @@ class _VerifyCardState extends ConsumerState<_VerifyCard> {
             ),
             const SizedBox(height: 4),
             Text(
-              '${it.patientName} · ${it.invoiceNumber}'
+              '${it.patientName} · ${it.displayNumber}'
               '${it.refRange != null ? ' · Ref ${it.refRange}' : ''}'
               '${it.enteredBy != null ? ' · by ${it.enteredBy}' : ''}',
               style: const TextStyle(color: LabixColors.textMuted, fontSize: 12.5),

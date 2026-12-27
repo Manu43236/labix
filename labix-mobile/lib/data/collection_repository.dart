@@ -59,6 +59,46 @@ class CollectionRepository {
     return SyncReport(synced: synced, remaining: _store.count);
   }
 
+  /// Collect one physical sample/container (online, per-sample partial
+  /// collection). The server assigns its serial and advances the test once all
+  /// its samples are in. Returns the updated queue row.
+  Future<CollectionQueueItem> collectSample(
+    String sampleId, {
+    DateTime? collectedAt,
+    String? condition,
+    String? remarks,
+    String? containerId,
+  }) async {
+    final data = await _api.post(
+      '/workflow/samples/$sampleId/collect',
+      body: {
+        'collectedAt':
+            (collectedAt ?? DateTime.now()).toUtc().toIso8601String(),
+        if (condition != null && condition.isNotEmpty) 'condition': condition,
+        if (remarks != null && remarks.isNotEmpty) 'remarks': remarks,
+        if (containerId != null && containerId.isNotEmpty)
+          'containerId': containerId,
+      },
+    );
+    return CollectionQueueItem.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Reject a collected sample → it returns to Collection for recollection.
+  Future<CollectionQueueItem> rejectSample(
+    String sampleId, {
+    required String reason,
+    String? remarks,
+  }) async {
+    final data = await _api.post(
+      '/workflow/samples/$sampleId/reject',
+      body: {
+        'reason': reason,
+        if (remarks != null && remarks.isNotEmpty) 'remarks': remarks,
+      },
+    );
+    return CollectionQueueItem.fromJson(data as Map<String, dynamic>);
+  }
+
   Future<bool> _tryDeliver(PendingCollection capture) async {
     try {
       await _api.post('/workflow/items/${capture.itemId}/collect',

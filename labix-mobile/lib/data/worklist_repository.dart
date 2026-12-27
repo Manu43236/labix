@@ -13,19 +13,30 @@ class WorklistRepository {
         .toList();
   }
 
+  /// Single-value result. H/L flags are computed server-side from the applied
+  /// reference range, so no flag is sent.
   Future<void> submitResult({
     required String itemId,
     required String value,
     String? unit,
-    String? refRange,
-    required String flag, // N | H | L
     String? note,
   }) async {
     await _api.put('/workflow/items/$itemId/result', body: {
       'resultValue': value,
       if (unit != null && unit.isNotEmpty) 'resultUnit': unit,
-      if (refRange != null && refRange.isNotEmpty) 'refRange': refRange,
-      'resultFlag': flag,
+      if (note != null && note.isNotEmpty) 'resultNote': note,
+    });
+  }
+
+  /// Multi-parameter result. Each entry: {parameterId?, name, value, unit?}.
+  /// Flags/ranges are computed and snapshotted server-side.
+  Future<void> submitParameters({
+    required String itemId,
+    required List<Map<String, dynamic>> parameters,
+    String? note,
+  }) async {
+    await _api.put('/workflow/items/$itemId/result', body: {
+      'parameters': parameters,
       if (note != null && note.isNotEmpty) 'resultNote': note,
     });
   }
