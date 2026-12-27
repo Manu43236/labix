@@ -68,6 +68,11 @@ export function CollectionPage() {
 
   const list = useServerPaged<QueueItem>(['collection'], '/workflow/collection');
 
+  // Refresh every queue a collect/add-sample can shift (list rows + Lab Work badges).
+  const invalidateQueues = () => {
+    for (const key of [['collection'], ['worklist']]) qc.invalidateQueries({ queryKey: key });
+  };
+
   const input = (id: string) => inputs[id] ?? { at: nowLocal(), condition: 'Good', remarks: '' };
   const setInput = (id: string, patch: Partial<{ at: string; condition: string; remarks: string }>) =>
     setInputs((m) => ({ ...m, [id]: { ...input(id), ...patch } }));
@@ -83,7 +88,17 @@ export function CollectionPage() {
         }),
       );
     },
-    onSuccess: (row) => { setDetail(row); qc.invalidateQueries({ queryKey: ['collection'] }); },
+    // Collecting the last sample moves the test into Result Entry, so refresh the
+    // worklist (and its Lab Work badge) too, not just the collection queue.
+    onSuccess: (row) => { setDetail(row); invalidateQueues(); },
+  });
+
+  // Advance a PENDING test whose samples are already all collected (e.g. after a
+  // send-back) into Result Entry. Reuses the item-level collect transition, which
+  // moves PENDING → COLLECTED without re-collecting when nothing is pending.
+  const advance = useMutation({
+    mutationFn: () => unwrap(api.post(`/workflow/items/${detail!.id}/collect`, {})),
+    onSuccess: () => { setDetail(null); invalidateQueues(); },
   });
 
   const stageType = () => {
@@ -95,7 +110,7 @@ export function CollectionPage() {
 
   const addSamples = useMutation({
     mutationFn: () => unwrap<QueueItem>(api.post(`/workflow/items/${detail!.id}/samples`, { sampleTypes: staged })),
-    onSuccess: (row) => { setDetail(row); setStaged([]); setNewType(''); qc.invalidateQueries({ queryKey: ['collection'] }); },
+    onSuccess: (row) => { setDetail(row); setStaged([]); setNewType(''); invalidateQueues(); },
   });
 
   const printLabel = (s: Sample) => {
@@ -182,6 +197,17 @@ export function CollectionPage() {
                 {detail.movedToResultEntry && <span className="lx-badge lx-badge-teal ms-2">Moved to Result Entry</span>}
               </DetailField>
             </DetailGrid>
+
+            {/* All required samples collected but still PENDING (e.g. sent back
+                from Result Entry) — let staff move it forward without re-collecting. */}
+            {detail.status === 'PENDING' && detail.samplesTotal > 0 && detail.samplesCollected >= detail.samplesTotal && (
+              <div className="lx-detail-section">
+                <Button onClick={() => advance.mutate()} disabled={advance.isPending}>
+                  <i className="bi bi-arrow-right-circle me-1" /> {advance.isPending ? 'Moving…' : 'Move to Result Entry'}
+                </Button>
+                <p className="lx-page-sub mt-1 mb-0">All required samples are collected — move this test forward.</p>
+              </div>
+            )}
 
             <div className="lx-detail-section">
               <h3 className="lx-detail-section-title">Required samples</h3>

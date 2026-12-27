@@ -16,10 +16,12 @@ import { InvoiceStatusBadge } from '../../components/ui/StatusBadge';
 import { NewInvoiceModal } from './NewInvoiceModal';
 import { InvoiceDetail } from './InvoiceDetail';
 
-// Visible visit states (what the Status column badges actually show): an unpaid
-// visit has no invoice number yet, so it reads "No invoice" rather than "Unpaid".
+// Visible visit states. A visit with no payment yet has no invoice number and
+// reads "No invoice"; but a numbered visit can still be UNPAID (e.g. after a
+// refund), which shows as "Unpaid" — so both are offered.
 const STATUS_OPTIONS = [
   { value: 'NO_INVOICE', label: 'No invoice' },
+  { value: 'UNPAID', label: 'Unpaid' },
   { value: 'PARTIAL', label: 'Partial' },
   { value: 'PAID', label: 'Paid' },
   { value: 'CANCELLED', label: 'Cancelled' },

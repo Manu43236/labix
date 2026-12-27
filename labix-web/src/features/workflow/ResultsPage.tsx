@@ -100,7 +100,7 @@ export function ResultsPage() {
         <ResultModal
           item={editing}
           onClose={() => setEditing(null)}
-          onSaved={() => { qc.invalidateQueries({ queryKey: ['worklist'] }); setEditing(null); }}
+          onSaved={() => { qc.invalidateQueries({ queryKey: ['worklist'] }); qc.invalidateQueries({ queryKey: ['verify-queue'] }); setEditing(null); }}
           onAddSample={() => { setAddTarget({ id: editing.id, label: editing.testName }); setEditing(null); }}
           onSendBack={() => { setBackTarget({ id: editing.id, label: editing.testName }); setEditing(null); }}
         />

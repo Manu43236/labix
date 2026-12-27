@@ -51,7 +51,7 @@ export function VerifyPage() {
 
   const verify = useMutation({
     mutationFn: (itemId: string) => unwrap(api.post(`/workflow/items/${itemId}/verify`)),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['verify-queue'] }); setDetail(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['verify-queue'] }); qc.invalidateQueries({ queryKey: ['reports'] }); setDetail(null); },
   });
 
   const columns: Column<VerifyItem>[] = [
