@@ -5,10 +5,14 @@ Cloudflare DNS + Pages for the web console, API + MySQL + nginx in Docker on a
 single EC2 (t3.small) behind an Elastic IP, GitHub Actions CI/CD, S3 for
 files/backups via an EC2 IAM role (no access keys), daily MySQL backup.
 
-> **Status: APPROVED — EXECUTING (Mani, 31 Dec 2026).** Decisions locked:
-> D1 = existing Urvir Technologies AWS `049768597314`, D2 = `ap-south-1` (Mumbai),
-> D3 = `t3.small`. Domains `console.thelabix.com` + `api.thelabix.com` approved.
-> Same FECOS pattern. FECOS itself is untouched (its backup remains on hold).
+> **Status: LIVE (31 Dec 2026).** Deployed end to end, same FECOS pattern.
+> Console `https://console.thelabix.com` (Cloudflare Pages) and API
+> `https://api.thelabix.com` (EC2 Docker, Let's Encrypt TLS) are up and
+> smoke-tested; Super Admin (lab code `000000`) verified against the live API.
+> Decisions: D1 existing Urvir AWS `049768597314`, D2 `ap-south-1` (Mumbai),
+> D3 `t3.small`. EIP `13.205.249.63`, instance `i-08f104b44c98dc234`, buckets
+> `labix-prod-files-049768597314` / `labix-prod-backups-049768597314`.
+> Remaining: on-device mobile app check (deferred by Mani). FECOS untouched.
 
 ---
 
@@ -261,8 +265,8 @@ The script also prunes local dumps older than `LOCAL_KEEP_DAYS` (default 7).
 **Restore:**
 ```bash
 aws s3 cp s3://labix-prod-backups/mysql/<file>.sql.gz .
-gunzip -c <file>.sql.gz | docker compose -f docker-compose.prod.yml exec -T mysql \
-  mysql -uroot -p"$MYSQL_ROOT_PASSWORD" labix
+gunzip -c <file>.sql.gz | docker compose -f docker-compose.prod.yml --env-file .env.prod \
+  exec -T mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" labix
 ```
 
 ---
@@ -271,15 +275,15 @@ gunzip -c <file>.sql.gz | docker compose -f docker-compose.prod.yml exec -T mysq
 
 **Update** (also automated by GitHub Actions on push to `main`):
 ```bash
-cd ~/LABIX && git pull --ff-only
-docker compose -f docker-compose.prod.yml up -d --build api nginx
+cd /opt/labix && git pull --ff-only
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build api nginx
 ```
 Migrations apply automatically via the entrypoint.
 
 **Rollback** (app code — data migrations are forward-only):
 ```bash
-cd ~/LABIX && git checkout <previous-good-sha>
-docker compose -f docker-compose.prod.yml up -d --build api nginx
+cd /opt/labix && git checkout <previous-good-sha>
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build api nginx
 ```
 If a release included a destructive migration, restore from the latest backup
 (§8) after rolling back code. Take a manual backup before any risky deploy.
