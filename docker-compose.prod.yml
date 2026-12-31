@@ -1,0 +1,72 @@
+# LABIX production stack — MySQL + API + nginx on a single EC2 (t3.small).
+# Separate from FECOS (own box, own volume). Bring up with:
+#   cp .env.prod.example .env   # fill in real secrets (gitignored)
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# MySQL has no host port — it is reachable only on the internal compose
+# network. nginx is the only service exposed to the internet (80/443).
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-labix}
+    volumes:
+      - labix_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [labix]
+
+  api:
+    build:
+      context: ./labix-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-labix}"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD}
+      SUPER_ADMIN_MOBILE: ${SUPER_ADMIN_MOBILE}
+      SUPER_ADMIN_PIN: ${SUPER_ADMIN_PIN}
+      PORT: "3000"
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://console.thelabix.com}
+      # S3 (not wired yet — placeholders for future collector photos / archival).
+      # Credentials come from the EC2 instance IAM role, never access keys here.
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      S3_BUCKET: ${S3_BUCKET:-}
+      NODE_ENV: production
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [labix]
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx/labix-api.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/nginx/certs:/etc/nginx/certs:ro
+    networks: [labix]
+
+volumes:
+  labix_mysql_data:
+
+networks:
+  labix:
+    driver: bridge

@@ -6,7 +6,9 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t: string) => localStorage.setItem(TOKEN_KEY, t);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
-export const api = axios.create({ baseURL: '/api' });
+// Dev uses the Vite proxy ('/api' → :3000). Production builds set
+// VITE_API_URL (e.g. https://api.thelabix.com/api) baked in at build time.
+export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? '/api' });
 
 api.interceptors.request.use((config) => {
   const token = getToken();

@@ -1,0 +1,36 @@
+# Deploy the LABIX API to the EC2 box on push to main.
+# Secrets (GitHub repo → Settings → Secrets): EC2_HOST, EC2_USER, EC2_SSH_KEY.
+# The box already has the repo checked out and .env present; this just pulls,
+# rebuilds the api image, and rolls it. migrate deploy runs in the entrypoint.
+name: deploy-api
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'labix-api/**'
+      - 'docker-compose.prod.yml'
+      - 'deploy/**'
+      - '.github/workflows/deploy-api.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/LABIX
+            git pull --ff-only
+            docker compose -f docker-compose.prod.yml up -d --build api nginx
+            docker image prune -f

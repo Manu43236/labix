@@ -7,6 +7,9 @@
 # ---- Local dev database (project-local MySQL instance) ----
 .local-mysql/
 
+# ---- Production TLS origin certs (never commit) ----
+deploy/nginx/certs/
+
 # ---- Node / NestJS / React ----
 node_modules/
 **/node_modules/
