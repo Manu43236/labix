@@ -3,6 +3,9 @@
 
 FROM node:22-bookworm-slim AS builder
 WORKDIR /app
+# openssl present so Prisma detects the correct engine (debian-openssl-3.0.x).
+RUN apt-get update && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
 RUN npm ci
 COPY prisma ./prisma

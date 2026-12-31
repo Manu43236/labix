@@ -3,7 +3,10 @@
 // tenant-scoped and log in with mobile + PIN (FECOS-style).
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // Build runs on Debian bookworm (OpenSSL 3.0.x). Pin the engine so the image
+  // never falls back to the 1.1.x engine when openssl isn't detected at generate.
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {
