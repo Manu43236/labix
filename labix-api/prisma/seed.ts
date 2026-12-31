@@ -1,5 +1,7 @@
 import { PrismaClient, Role, SampleType } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
+// Default import: works under both CommonJS and the container's ESM ts-node
+// (`import * as bcrypt` leaves .hash undefined when run via the ESM loader).
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
