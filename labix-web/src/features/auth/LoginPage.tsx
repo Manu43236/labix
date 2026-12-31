@@ -30,7 +30,7 @@ export function LoginPage() {
   return (
     <div className="lx-auth">
       <div className="lx-auth-brandside">
-        <img src="/labix_logo.png" alt="LABIX" style={{ height: 52, width: 'fit-content' }} />
+        <img src="/labix_logo.png" alt="LABIX" style={{ height: 'clamp(76px, 7vw, 96px)', width: 'auto', maxWidth: '100%' }} />
         <h2 style={{ fontWeight: 800, marginTop: '2rem', fontSize: '2rem', lineHeight: 1.15 }}>
           Diagnostics,<br />run with precision.
         </h2>
