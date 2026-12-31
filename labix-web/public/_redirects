@@ -1,3 +1,2 @@
-# Cloudflare Pages SPA fallback — client-side routing (React Router).
-# Every path that isn't a real asset serves index.html with a 200.
-/*    /index.html   200
+# Cloudflare Pages SPA fallback - serve index.html for client-side routes.
+/*  /index.html  200
