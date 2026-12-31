@@ -504,15 +504,24 @@ textarea.form-control {
 }
 
 /* ---------- Auth ---------- */
+/* One continuous white→teal gradient spans both columns; children are
+   transparent so there is no seam, border or divider down the middle. */
 .lx-auth {
   min-height: 100vh;
   display: grid;
   grid-template-columns: 1.1fr 1fr;
-  background: var(--lx-bg);
+  background: linear-gradient(
+    100deg,
+    #ffffff 0%,
+    #ffffff 38%,
+    var(--lx-cyan) 60%,
+    var(--lx-teal) 80%,
+    var(--lx-teal-700) 100%
+  );
 }
 .lx-auth-brandside {
-  background: linear-gradient(145deg, var(--lx-navy) 0%, var(--lx-teal-700) 100%);
-  color: #fff;
+  background: transparent;
+  color: var(--lx-navy); /* logo/diagnostics side now sits on white */
   padding: 3rem;
   display: flex;
   flex-direction: column;
@@ -526,7 +535,7 @@ textarea.form-control {
   width: 420px;
   height: 420px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(56, 178, 201, 0.35), transparent 70%);
+  background: radial-gradient(circle, rgba(56, 178, 201, 0.22), transparent 70%);
   bottom: -120px;
   right: -120px;
 }
@@ -535,14 +544,49 @@ textarea.form-control {
   align-items: center;
   justify-content: center;
   padding: 2rem;
+  color: #fff; /* form side now sits on teal */
 }
 .lx-auth-card {
   width: 100%;
   max-width: 400px;
 }
+/* Light-on-teal treatment for the form controls */
+.lx-auth-formside .form-label {
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 600;
+}
+.lx-auth-formside .form-control {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #fff;
+}
+.lx-auth-formside .form-control::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+.lx-auth-formside .form-control:focus {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: #fff;
+  box-shadow: 0 0 0 0.2rem rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.lx-auth-formside .btn.lx-auth-submit {
+  background: #fff;
+  border-color: #fff;
+  color: var(--lx-teal-700);
+  font-weight: 700;
+}
+.lx-auth-formside .btn.lx-auth-submit:hover,
+.lx-auth-formside .btn.lx-auth-submit:focus {
+  background: var(--lx-teal-050);
+  border-color: var(--lx-teal-050);
+  color: var(--lx-teal-700);
+}
 @media (max-width: 860px) {
+  /* Single column shows only the teal form side; keep it fully teal so the
+     light-on-dark form reads, with no hard edge. */
   .lx-auth {
     grid-template-columns: 1fr;
+    background: linear-gradient(160deg, var(--lx-teal) 0%, var(--lx-teal-700) 100%);
   }
   .lx-auth-brandside {
     display: none;

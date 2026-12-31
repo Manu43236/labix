@@ -30,11 +30,11 @@ export function LoginPage() {
   return (
     <div className="lx-auth">
       <div className="lx-auth-brandside">
-        <img src="/labix_logo.png" alt="LABIX" style={{ height: 52, filter: 'brightness(0) invert(1)', width: 'fit-content' }} />
+        <img src="/labix_logo.png" alt="LABIX" style={{ height: 52, width: 'fit-content' }} />
         <h2 style={{ fontWeight: 800, marginTop: '2rem', fontSize: '2rem', lineHeight: 1.15 }}>
           Diagnostics,<br />run with precision.
         </h2>
-        <p style={{ color: 'rgba(255,255,255,.75)', maxWidth: 420, marginTop: '1rem', position: 'relative', zIndex: 1 }}>
+        <p style={{ color: 'var(--lx-text-muted)', maxWidth: 420, marginTop: '1rem', position: 'relative', zIndex: 1 }}>
           Patient registration, invoicing, sample collection, result entry and verified reports —
           one clean workflow for your lab.
         </p>
@@ -46,7 +46,7 @@ export function LoginPage() {
           ].map(([icon, label]) => (
             <div key={label} className="text-center">
               <i className={`bi ${icon}`} style={{ fontSize: '1.4rem' }} />
-              <div style={{ fontSize: '.75rem', marginTop: 4, color: 'rgba(255,255,255,.8)' }}>{label}</div>
+              <div style={{ fontSize: '.75rem', marginTop: 4, color: 'var(--lx-text-muted)' }}>{label}</div>
             </div>
           ))}
         </div>
@@ -54,9 +54,9 @@ export function LoginPage() {
 
       <div className="lx-auth-formside">
         <div className="lx-auth-card">
-          <img src="/labix_logo.png" alt="LABIX" className="lx-show-mobile mb-4" style={{ height: 40 }} />
-          <h1 style={{ fontWeight: 800, color: 'var(--lx-navy)', fontSize: '1.6rem' }}>Welcome back</h1>
-          <p className="text-muted mb-4" style={{ fontSize: 'var(--lx-text-sm)' }}>
+          <img src="/labix_logo.png" alt="LABIX" className="lx-show-mobile mb-4" style={{ height: 40, filter: 'brightness(0) invert(1)' }} />
+          <h1 style={{ fontWeight: 800, color: '#fff', fontSize: '1.6rem' }}>Welcome back</h1>
+          <p className="mb-4" style={{ fontSize: 'var(--lx-text-sm)', color: 'rgba(255,255,255,.75)' }}>
             Sign in to your lab console.
           </p>
 
@@ -94,7 +94,7 @@ export function LoginPage() {
               />
               <Form.Control.Feedback type="invalid">{formState.errors.pin?.message}</Form.Control.Feedback>
             </Form.Group>
-            <Button type="submit" className="w-100" disabled={busy}>
+            <Button type="submit" className="w-100 lx-auth-submit" disabled={busy}>
               {busy ? 'Signing in…' : 'Sign in'}
             </Button>
           </Form>
