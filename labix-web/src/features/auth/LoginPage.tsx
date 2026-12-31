@@ -30,7 +30,7 @@ export function LoginPage() {
   return (
     <div className="lx-auth">
       <div className="lx-auth-brandside">
-        <img src="/labix_logo.png" alt="LABIX" style={{ height: 'clamp(76px, 7vw, 96px)', width: 'auto', maxWidth: '100%' }} />
+        <img src="/labix_logo.png" alt="LABIX" className="lx-auth-logo" />
         <h2 style={{ fontWeight: 800, marginTop: '2rem', fontSize: '2rem', lineHeight: 1.15 }}>
           Diagnostics,<br />run with precision.
         </h2>
@@ -94,9 +94,21 @@ export function LoginPage() {
               />
               <Form.Control.Feedback type="invalid">{formState.errors.pin?.message}</Form.Control.Feedback>
             </Form.Group>
-            <Button type="submit" className="w-100 lx-auth-submit" disabled={busy}>
-              {busy ? 'Signing in…' : 'Sign in'}
-            </Button>
+            <div className="d-flex justify-content-end">
+              <Button
+                type="submit"
+                className="lx-auth-arrow"
+                disabled={busy}
+                aria-label="Sign in"
+                title="Sign in"
+              >
+                {busy ? (
+                  <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+                ) : (
+                  <i className="bi bi-arrow-right" aria-hidden="true" />
+                )}
+              </Button>
+            </div>
           </Form>
         </div>
       </div>

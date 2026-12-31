@@ -504,20 +504,32 @@ textarea.form-control {
 }
 
 /* ---------- Auth ---------- */
-/* One continuous white→teal gradient spans both columns; children are
-   transparent so there is no seam, border or divider down the middle. */
+/* White left, a short white→teal blend near the centre seam, then a solid even
+   brand teal under the whole form side — no wide glow, no cyan→dark unevenness. */
 .lx-auth {
   min-height: 100vh;
   display: grid;
   grid-template-columns: 1.1fr 1fr;
   background: linear-gradient(
-    100deg,
+    90deg,
     #ffffff 0%,
-    #ffffff 38%,
-    var(--lx-cyan) 60%,
-    var(--lx-teal) 80%,
-    var(--lx-teal-700) 100%
+    #ffffff 46%,
+    var(--lx-teal) 56%,
+    var(--lx-teal) 100%
   );
+}
+/* Brand logo: size by width with height auto so the aspect ratio is always
+   preserved; align-self stops the flex column stretching it flat. Small
+   negative margin offsets the PNG's ~2.8% transparent left padding so the "L"
+   lines up with the headline below. */
+.lx-auth-logo {
+  display: block;
+  width: clamp(168px, 16vw, 208px);
+  height: auto;
+  max-width: 100%;
+  align-self: flex-start;
+  object-fit: contain;
+  margin-left: -5px;
 }
 .lx-auth-brandside {
   background: transparent;
@@ -570,17 +582,37 @@ textarea.form-control {
   box-shadow: 0 0 0 0.2rem rgba(255, 255, 255, 0.35);
   color: var(--lx-navy);
 }
-.lx-auth-formside .btn.lx-auth-submit {
+/* Round white submit button with a teal forward arrow. */
+.lx-auth-formside .btn.lx-auth-arrow {
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: #fff;
   border-color: #fff;
   color: var(--lx-teal-700);
-  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1;
+  transition: transform var(--duration-fast), background var(--duration-fast),
+    box-shadow var(--duration-fast);
 }
-.lx-auth-formside .btn.lx-auth-submit:hover,
-.lx-auth-formside .btn.lx-auth-submit:focus {
+.lx-auth-formside .btn.lx-auth-arrow:hover:not(:disabled),
+.lx-auth-formside .btn.lx-auth-arrow:focus {
   background: var(--lx-teal-050);
   border-color: var(--lx-teal-050);
   color: var(--lx-teal-700);
+  transform: translateX(3px);
+}
+.lx-auth-formside .btn.lx-auth-arrow:focus-visible {
+  outline: 3px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.lx-auth-formside .btn.lx-auth-arrow:disabled {
+  opacity: 0.7;
 }
 @media (max-width: 860px) {
   /* Single column shows only the teal form side; keep it fully teal so the

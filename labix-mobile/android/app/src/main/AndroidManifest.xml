@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for network access in release builds. Debug/profile manifests
+         include this automatically, but the main manifest (used by release)
+         must declare it or the release APK fails host lookup. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="labix_mobile"
         android:name="${applicationName}"
