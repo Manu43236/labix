@@ -1,4 +1,4 @@
-import { IsEmail, IsString, Length, Matches, MinLength } from 'class-validator';
+import { IsEmail, IsString, Matches, MinLength } from 'class-validator';
 
 export class AdminLoginDto {
   @IsEmail()
@@ -11,7 +11,7 @@ export class AdminLoginDto {
 
 export class LabLoginDto {
   @IsString()
-  @Length(1, 20)
+  @Matches(/^[A-Za-z0-9]{6}$/, { message: 'lab code must be 6 characters' })
   tenantCode!: string;
 
   @IsString()
@@ -19,6 +19,6 @@ export class LabLoginDto {
   mobile!: string;
 
   @IsString()
-  @Matches(/^[0-9]{4,6}$/, { message: 'PIN must be 4-6 digits' })
+  @Matches(/^[0-9]{4}$/, { message: 'PIN must be exactly 4 digits' })
   pin!: string;
 }

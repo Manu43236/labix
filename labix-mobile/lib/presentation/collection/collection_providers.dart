@@ -45,6 +45,12 @@ class PendingSyncController extends StateNotifier<int> {
     state = _repo.pendingCount;
     return outcome;
   }
+
+  Future<CollectOutcome> submitNewCollection(PendingNewCollection capture) async {
+    final outcome = await _repo.submitNewCollection(capture);
+    state = _repo.pendingCount;
+    return outcome;
+  }
 }
 
 final pendingSyncProvider = StateNotifierProvider<PendingSyncController, int>(

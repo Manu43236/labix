@@ -66,9 +66,14 @@ export function LoginPage() {
             <Form.Group className="mb-3">
               <Form.Label>Lab Code</Form.Label>
               <Form.Control
-                placeholder="e.g. VIZAG01"
+                placeholder="6-character code"
                 autoCapitalize="characters"
-                {...register('tenantCode', { required: 'Lab code is required' })}
+                maxLength={6}
+                style={{ textTransform: 'uppercase' }}
+                {...register('tenantCode', {
+                  required: 'Lab code is required',
+                  pattern: { value: /^[A-Za-z0-9]{6}$/, message: 'Lab code must be 6 characters' },
+                })}
                 isInvalid={!!formState.errors.tenantCode}
               />
               <Form.Control.Feedback type="invalid">{formState.errors.tenantCode?.message}</Form.Control.Feedback>
@@ -78,6 +83,7 @@ export function LoginPage() {
               <Form.Control
                 inputMode="numeric"
                 placeholder="10-digit mobile"
+                maxLength={10}
                 {...register('mobile', { required: 'Mobile is required', pattern: { value: /^[0-9]{10}$/, message: 'Enter a valid 10-digit mobile' } })}
                 isInvalid={!!formState.errors.mobile}
               />
@@ -89,7 +95,8 @@ export function LoginPage() {
                 type="password"
                 inputMode="numeric"
                 placeholder="••••"
-                {...register('pin', { required: 'PIN is required' })}
+                maxLength={4}
+                {...register('pin', { required: 'PIN is required', pattern: { value: /^[0-9]{4}$/, message: 'PIN must be exactly 4 digits' } })}
                 isInvalid={!!formState.errors.pin}
               />
               <Form.Control.Feedback type="invalid">{formState.errors.pin?.message}</Form.Control.Feedback>

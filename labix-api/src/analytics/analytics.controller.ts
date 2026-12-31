@@ -12,7 +12,7 @@ export class AnalyticsController {
   @Roles(Role.ADMIN, Role.MANAGER, Role.RECEPTIONIST, Role.COLLECTOR, Role.TECHNICIAN, Role.PATHOLOGIST)
   dashboard(@CurrentUser() user: AuthUser) {
     if (!user.tenantId) throw new BadRequestException('No tenant context');
-    return this.analytics.tenantDashboard(user.tenantId);
+    return this.analytics.tenantDashboard(user.tenantId, user.role);
   }
 
   @Get('platform')

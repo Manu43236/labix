@@ -25,14 +25,14 @@ export class CreateUserDto {
   mobile!: string;
 
   @IsString()
-  @Matches(/^[0-9]{4,6}$/, { message: 'PIN must be 4-6 digits' })
+  @Matches(/^[0-9]{4}$/, { message: 'PIN must be exactly 4 digits' })
   pin!: string;
 }
 
 export class UpdateUserDto {
   @IsOptional() @IsString() @MinLength(2) name?: string;
   @IsOptional() @IsEnum(Role) role?: Role;
-  @IsOptional() @IsString() @Matches(/^[0-9]{4,6}$/, { message: 'PIN must be 4-6 digits' }) pin?: string;
+  @IsOptional() @IsString() @Matches(/^[0-9]{4}$/, { message: 'PIN must be exactly 4 digits' }) pin?: string;
   @IsOptional() @IsBoolean() active?: boolean;
 }
 

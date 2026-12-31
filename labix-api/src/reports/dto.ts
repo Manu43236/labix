@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsISO8601, IsNumber, IsOptional, IsString, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsEnum, IsInt, IsISO8601, IsNumber, IsOptional, IsString, Matches, Max, Min, MinLength, ValidateNested } from 'class-validator';
+import { Gender, PatientRelation, PaymentMode } from '@prisma/client';
 
 // Collector capture metadata (all optional — barcode/GPS/photo not mandatory in pilot).
 // Sent online or replayed from the offline queue; the collect endpoint is idempotent.
@@ -10,6 +11,53 @@ export class CollectDto {
   @IsOptional() @IsString() remarks?: string;
   @IsOptional() @IsNumber() gpsLat?: number;
   @IsOptional() @IsNumber() gpsLng?: number;
+}
+
+// ---- New Collection (COLLECTOR one-shot: patient + visit + payment + collect) ----
+
+// The patient for a new collection: either an existing one (id) or a new record
+// (name/gender/age required when id is absent). Mobile is always 10 digits.
+export class NewCollectionPatientDto {
+  @IsOptional() @IsString() id?: string;
+  @IsOptional() @IsString() @MinLength(2) name?: string;
+  @IsString() @Matches(/^[0-9]{10}$/, { message: 'mobile must be 10 digits' }) mobile!: string;
+  @IsOptional() @IsEnum(Gender) gender?: Gender;
+  @IsOptional() @IsInt() @Min(0) @Max(130) age?: number;
+  @IsOptional() @IsEnum(PatientRelation) relation?: PatientRelation;
+  @IsOptional() @IsString() address?: string;
+}
+
+export class NewCollectionItemDto {
+  @IsString() masterTestId!: string;
+}
+
+export class NewCollectionPaymentDto {
+  @IsInt() @Min(1) amount!: number; // paise
+  @IsEnum(PaymentMode) mode!: PaymentMode;
+}
+
+// One atomic Collector capture. `idempotencyKey` is a client UUID so a retry
+// (after an offline save) returns the already-created visit rather than
+// duplicating it. When `collectNow` is true (default) every ordered test's
+// samples are collected immediately so the visit moves to the Technician queue.
+export class NewCollectionDto {
+  @IsString() @MinLength(8) idempotencyKey!: string;
+
+  @ValidateNested() @Type(() => NewCollectionPatientDto) patient!: NewCollectionPatientDto;
+
+  @IsArray() @ArrayMinSize(1) @ValidateNested({ each: true }) @Type(() => NewCollectionItemDto)
+  items!: NewCollectionItemDto[];
+
+  @IsOptional() @IsInt() @Min(0) discount?: number;
+
+  @IsOptional() @ValidateNested() @Type(() => NewCollectionPaymentDto) payment?: NewCollectionPaymentDto;
+
+  @IsOptional() @IsISO8601() collectedAt?: string;
+  @IsOptional() @IsString() sampleCondition?: string;
+  @IsOptional() @IsString() remarks?: string;
+  // Default true: collect all samples now. Set false to only create the visit
+  // (leaves it in the Collection queue).
+  @IsOptional() collectNow?: boolean;
 }
 
 // Collector marks one physical sample collected (per-sample, partial-safe).

@@ -278,6 +278,10 @@ model Invoice {
   // Pre-numbering-standard identifiers, kept so old links/search still resolve.
   legacyVisitNumber String?
   legacyNumber      String?
+  // Client-generated key for the offline New Collection flow. A retry of the same
+  // capture carries the same key, so the server returns the already-created
+  // visit instead of duplicating it (idempotent create). Null for web/online.
+  idempotencyKey    String?  @unique
   scheduledAt DateTime? // optional planned collection time (home/scheduled visits)
   patientId   String
   patient     Patient       @relation(fields: [patientId], references: [id])

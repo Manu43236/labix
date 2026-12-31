@@ -49,7 +49,7 @@ class _InvoiceCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        title: Text('${inv.number} · ${inv.patientName}', style: const TextStyle(fontWeight: FontWeight.w700, color: LabixColors.navy)),
+        title: Text('${inv.displayNumber} · ${inv.patientName}', style: const TextStyle(fontWeight: FontWeight.w700, color: LabixColors.navy)),
         subtitle: Text('Total ${Fmt.rupees(inv.total)} · Paid ${Fmt.rupees(inv.paid)}'),
         trailing: paidUp
             ? const Chip(label: Text('Paid'), backgroundColor: Color(0xFFDCFCE7), labelStyle: TextStyle(color: LabixColors.success, fontWeight: FontWeight.w700))
@@ -131,7 +131,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('${widget.inv.number} · ${widget.inv.patientName}',
+          Text('${widget.inv.displayNumber} · ${widget.inv.patientName}',
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: LabixColors.navy)),
           Text('Balance ${Fmt.rupees(widget.inv.balance)}', style: const TextStyle(color: LabixColors.textMuted)),
           const SizedBox(height: 14),

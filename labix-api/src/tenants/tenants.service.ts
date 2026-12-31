@@ -78,6 +78,20 @@ export class TenantsService {
               pinHash,
             },
           });
+          // Enable the shared master library for the new lab by default, priced
+          // at each test's base price. Without this a new lab starts with an
+          // empty catalogue and no test can be ordered/collected until the admin
+          // manually enables them. The admin can still disable/reprice later.
+          const library = await tx.masterTest.findMany({
+            where: { tenantId: null, active: true },
+            select: { id: true, basePrice: true },
+          });
+          if (library.length > 0) {
+            await tx.tenantTest.createMany({
+              data: library.map((m) => ({ tenantId: t.id, masterTestId: m.id, enabled: true, price: m.basePrice })),
+              skipDuplicates: true,
+            });
+          }
           return t;
         });
         break;

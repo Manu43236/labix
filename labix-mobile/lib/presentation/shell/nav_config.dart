@@ -35,7 +35,9 @@ const navDestinations = <NavDestination>[
   NavDestination(route: '/collection', label: 'Collection', icon: Icons.bloodtype_outlined, roles: [Role.admin, Role.manager, Role.collector]),
   NavDestination(route: '/results', label: 'Results', icon: Icons.science_outlined, roles: [Role.admin, Role.manager, Role.technician]),
   NavDestination(route: '/verify', label: 'Verify', icon: Icons.verified_outlined, roles: [Role.admin, Role.manager, Role.pathologist]),
-  NavDestination(route: '/reports', label: 'Reports', icon: Icons.description_outlined, roles: _allTenant),
+  // Reports: Collector and Technician intentionally excluded (matches the API's
+  // REPORT_ROLES — their mobile Reports tab/view is removed).
+  NavDestination(route: '/reports', label: 'Reports', icon: Icons.description_outlined, roles: [Role.admin, Role.manager, Role.receptionist, Role.pathologist]),
 ];
 
 List<NavDestination> destinationsFor(Role role) =>

@@ -168,6 +168,7 @@ export function PatientFormModal({
               <Form.Control
                 inputMode="numeric"
                 placeholder="10-digit mobile"
+                maxLength={10}
                 readOnly={isEdit}
                 plaintext={isEdit}
                 {...register('mobile', { required: 'Mobile is required', pattern: { value: /^[0-9]{10}$/, message: 'Enter 10 digits' } })}

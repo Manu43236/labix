@@ -17,11 +17,16 @@ function makeService() {
     findUnique: jest.fn(async () => ({ id: 't1', code: 'A3K9Q2', name: 'Lab', users: [], _count: {} })),
   };
   const user = { create: jest.fn(async () => ({ id: 'u1' })) };
+  // New labs get the shared master library enabled by default (see create()).
+  const masterTest = { findMany: jest.fn(async () => [] as Array<{ id: string; basePrice: number }>) };
+  const tenantTest = { createMany: jest.fn(async () => ({ count: 0 })) };
 
   const prisma = {
     tenant,
     user,
-    $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb({ tenant, user })),
+    masterTest,
+    tenantTest,
+    $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb({ tenant, user, masterTest, tenantTest })),
   };
   const audit = { log: jest.fn(async () => undefined) };
   let labSeq = 0;

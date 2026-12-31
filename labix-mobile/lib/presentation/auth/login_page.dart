@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:labix_mobile/core/input.dart';
 import 'package:labix_mobile/core/network/api_client.dart';
 import 'package:labix_mobile/core/theme/app_theme.dart';
 import 'package:labix_mobile/presentation/auth/auth_controller.dart';
@@ -78,24 +79,26 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         TextFormField(
                           controller: _code,
                           textCapitalization: TextCapitalization.characters,
-                          decoration: const InputDecoration(labelText: 'Lab Code', hintText: 'e.g. VIZAG01'),
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Lab code is required' : null,
+                          inputFormatters: LabixInput.labCode,
+                          decoration: const InputDecoration(labelText: 'Lab Code', hintText: '6-character code'),
+                          validator: LabixInput.validateLabCode,
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _mobile,
                           keyboardType: TextInputType.number,
+                          inputFormatters: LabixInput.mobile,
                           decoration: const InputDecoration(labelText: 'Mobile Number', hintText: '10-digit mobile'),
-                          validator: (v) =>
-                              (v == null || !RegExp(r'^[0-9]{10}$').hasMatch(v.trim())) ? 'Enter a valid 10-digit mobile' : null,
+                          validator: LabixInput.validateMobile,
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _pin,
                           keyboardType: TextInputType.number,
                           obscureText: true,
+                          inputFormatters: LabixInput.pin,
                           decoration: const InputDecoration(labelText: 'PIN', hintText: '••••'),
-                          validator: (v) => (v == null || v.trim().length < 4) ? 'PIN is required' : null,
+                          validator: LabixInput.validatePin,
                         ),
                         const SizedBox(height: 22),
                         FilledButton(

@@ -15,7 +15,7 @@ export class InvoicesService {
     private numbers: NumberService,
   ) {}
 
-  async create(tenantId: string, dto: CreateInvoiceDto, actorId: string) {
+  async create(tenantId: string, dto: CreateInvoiceDto, actorId: string, idempotencyKey?: string) {
     const patient = await this.prisma.patient.findFirst({ where: { id: dto.patientId, tenantId } });
     if (!patient) throw new NotFoundException('Patient not found');
 
@@ -58,6 +58,7 @@ export class InvoicesService {
         discount,
         total,
         status: InvoiceStatus.UNPAID,
+        ...(idempotencyKey ? { idempotencyKey } : {}),
         items: { create: itemsData },
       },
       include: this.detailInclude,

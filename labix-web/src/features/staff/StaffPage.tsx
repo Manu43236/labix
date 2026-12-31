@@ -185,12 +185,12 @@ function AddStaffModal({
             </div>
             <div className="col-7">
               <Form.Label>Mobile</Form.Label>
-              <Form.Control inputMode="numeric" {...register('mobile', { required: 'Mobile', pattern: { value: /^[0-9]{10}$/, message: '10 digits' } })} isInvalid={!!formState.errors.mobile} />
+              <Form.Control inputMode="numeric" maxLength={10} {...register('mobile', { required: 'Mobile', pattern: { value: /^[0-9]{10}$/, message: '10 digits' } })} isInvalid={!!formState.errors.mobile} />
               <Form.Control.Feedback type="invalid">{formState.errors.mobile?.message}</Form.Control.Feedback>
             </div>
             <div className="col-5">
               <Form.Label>PIN</Form.Label>
-              <Form.Control type="password" inputMode="numeric" {...register('pin', { required: 'PIN', pattern: { value: /^[0-9]{4,6}$/, message: '4-6 digits' } })} isInvalid={!!formState.errors.pin} />
+              <Form.Control type="password" inputMode="numeric" maxLength={4} {...register('pin', { required: 'PIN', pattern: { value: /^[0-9]{4}$/, message: 'Exactly 4 digits' } })} isInvalid={!!formState.errors.pin} />
               <Form.Control.Feedback type="invalid">{formState.errors.pin?.message}</Form.Control.Feedback>
             </div>
         </div>

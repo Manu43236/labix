@@ -69,12 +69,14 @@ export function App() {
         <Route path="/visits" element={<VisitsPage />} />
         <Route path="/invoices" element={<InvoicesPage />} />
         <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
+        {/* Lab Work split into role tabs — each stage is a real path (so the
+            sidebar highlights correctly); LabWorkPage derives the active stage
+            from the path and still shows the role's other stages as tabs. */}
         <Route path="/lab-work" element={<LabWorkPage />} />
-        {/* Legacy routes redirect into the matching Lab Work tab (deep links/bookmarks). */}
-        <Route path="/collection" element={<Navigate to="/lab-work?tab=collection" replace />} />
-        <Route path="/results" element={<Navigate to="/lab-work?tab=results" replace />} />
-        <Route path="/verify" element={<Navigate to="/lab-work?tab=verify" replace />} />
-        <Route path="/reports" element={<Navigate to="/lab-work?tab=reports" replace />} />
+        <Route path="/collection" element={<LabWorkPage />} />
+        <Route path="/results" element={<LabWorkPage />} />
+        <Route path="/verify" element={<LabWorkPage />} />
+        <Route path="/reports" element={<LabWorkPage />} />
         <Route path="/reports/:invoiceId" element={<ReportViewPage />} />
         <Route path="/staff" element={<StaffPage />} />
         <Route path="/masters/units" element={<UnitsPage />} />

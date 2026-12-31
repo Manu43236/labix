@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import { useAuth } from '../../auth/AuthContext';
@@ -41,9 +41,19 @@ const DEFAULT_STAGE: Record<Role, string> = {
   PATHOLOGIST: 'verify',
 };
 
+// Each stage's own path (sidebar links here so highlighting is unambiguous).
+const STAGE_PATH: Record<string, string> = {
+  collection: '/collection',
+  results: '/results',
+  verify: '/verify',
+  reports: '/reports',
+};
+
 export function LabWorkPage() {
   const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const role = (user?.role ?? 'RECEPTIONIST') as Role;
 
   const stages = STAGES.filter((s) => s.roles.includes(role));
@@ -69,7 +79,10 @@ export function LabWorkPage() {
     return <EmptyState icon="bi-diagram-3" title="No lab work available" hint="Your role has no lab work stages." />;
   }
 
-  const requested = params.get('tab');
+  // Active stage comes from the path (/collection, /results, …), then a legacy
+  // ?tab=, then the role's default — always clamped to a stage this role can see.
+  const byPath = Object.entries(STAGE_PATH).find(([, path]) => location.pathname === path)?.[0];
+  const requested = byPath ?? params.get('tab') ?? undefined;
   const active = stages.find((s) => s.key === requested)?.key ?? (stages.find((s) => s.key === DEFAULT_STAGE[role])?.key ?? stages[0].key);
   const ActiveComponent = (stages.find((s) => s.key === active) ?? stages[0]).Component;
 
@@ -83,7 +96,7 @@ export function LabWorkPage() {
             role="tab"
             aria-selected={s.key === active}
             className={`lx-tab ${s.key === active ? 'active' : ''}`}
-            onClick={() => setParams({ tab: s.key }, { replace: true })}
+            onClick={() => navigate(STAGE_PATH[s.key] ?? `/lab-work?tab=${s.key}`)}
           >
             <i className={`bi ${s.icon}`} />
             {s.label}

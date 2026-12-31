@@ -57,7 +57,7 @@ const SAMPLE_TYPE_DEFAULT_CONTAINER: Record<string, string> = {
 };
 
 // A handful of common units so the catalogue unit picker is never empty.
-const UNITS = ['g/dL', 'mg/dL', '%', 'mm/hr', '10^3/uL', 'uIU/mL', 'ng/dL', 'ug/dL', 'mg/L', 'IU/L', 'U/L', 'ng/mL', 'pg/mL', 'cells/uL', 'mEq/L'];
+const UNITS = ['g/dL', 'mg/dL', '%', 'mm/hr', '10^3/uL', '10^6/uL', 'fL', 'pg', 'uIU/mL', 'ng/dL', 'ug/dL', 'mg/L', 'IU/L', 'U/L', 'ng/mL', 'pg/mL', 'cells/uL', 'mEq/L'];
 
 // Starter shared master library — labs enable/price these per tenant.
 const LIBRARY: Record<string, Array<Partial<{ code: string; name: string; sample: SampleType; unit: string; low: number; high: number; rangeText: string; method: string; price: number }>>> = {
@@ -91,6 +91,25 @@ const LIBRARY: Record<string, Array<Partial<{ code: string; name: string; sample
     { code: 'DENGUE', name: 'Dengue NS1/IgG/IgM', sample: SampleType.SERUM, rangeText: 'Negative', price: 70000 },
   ],
 };
+
+// CBC component parameters with units + numeric reference ranges. Seeded onto
+// the global CBC master test so result entry shows one row per component and the
+// report prints each value with its unit and reference range.
+const CBC_PARAMETERS: Array<{ name: string; unit: string; low?: number; high?: number }> = [
+  { name: 'Hemoglobin', unit: 'g/dL', low: 12, high: 16 },
+  { name: 'Total WBC Count', unit: '10^3/uL', low: 4, high: 11 },
+  { name: 'RBC Count', unit: '10^6/uL', low: 4.5, high: 5.9 },
+  { name: 'Platelet Count', unit: '10^3/uL', low: 150, high: 450 },
+  { name: 'Hematocrit (PCV)', unit: '%', low: 40, high: 50 },
+  { name: 'MCV', unit: 'fL', low: 80, high: 100 },
+  { name: 'MCH', unit: 'pg', low: 27, high: 33 },
+  { name: 'MCHC', unit: 'g/dL', low: 32, high: 36 },
+  { name: 'Neutrophils', unit: '%', low: 40, high: 75 },
+  { name: 'Lymphocytes', unit: '%', low: 20, high: 45 },
+  { name: 'Monocytes', unit: '%', low: 2, high: 10 },
+  { name: 'Eosinophils', unit: '%', low: 1, high: 6 },
+  { name: 'Basophils', unit: '%', low: 0, high: 1 },
+];
 
 async function main() {
   const email = process.env.SUPER_ADMIN_EMAIL ?? 'admin@labix.in';
@@ -133,6 +152,31 @@ async function main() {
     }
   }
   console.log('✔ Master test library seeded');
+
+  // CBC structured components (idempotent): add the component parameters to the
+  // global CBC test if it has none yet. Existing single-value CBC orders are
+  // unaffected (results are snapshotted per item at entry time).
+  const cbc = await prisma.masterTest.findFirst({ where: { code: 'CBC', tenantId: null } });
+  if (cbc) {
+    const have = await prisma.testParameter.count({ where: { masterTestId: cbc.id } });
+    if (have === 0) {
+      for (let i = 0; i < CBC_PARAMETERS.length; i++) {
+        const p = CBC_PARAMETERS[i];
+        await prisma.testParameter.create({
+          data: {
+            masterTestId: cbc.id,
+            name: p.name,
+            unit: p.unit,
+            resultType: 'NUMBER',
+            refLow: p.low ?? null,
+            refHigh: p.high ?? null,
+            sortOrder: i,
+          },
+        });
+      }
+      console.log(`✔ CBC structured with ${CBC_PARAMETERS.length} components`);
+    }
+  }
 
   // Standard container library (global). Idempotent by (tenantId null, name).
   const containerByName = new Map<string, string>();

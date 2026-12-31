@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api, unwrap } from '../../lib/api';
 import { rupees } from '../../lib/fmt';
-import type { Dashboard, InvoiceStatus, Role, WorkflowStatus } from '../../domain/types';
+import type { Dashboard, DashboardCard, InvoiceStatus, Role, WorkflowStatus } from '../../domain/types';
 import { useAuth } from '../../auth/AuthContext';
 import { navForRole } from '../../components/layout/nav';
 import { StatCard } from '../../components/ui/StatCard';
@@ -33,8 +33,8 @@ const INVOICE_STATUS: Array<{ key: InvoiceStatus; label: string; badge: string }
 // App-launcher tiles. Only those whose route the role can reach are shown.
 type Tile = { to: string; label: string; icon: string; accent: string; hint: (d: Dashboard) => string };
 const TILES: Tile[] = [
-  { to: '/patients', label: 'Patients', icon: 'bi-people', accent: 'var(--lx-cyan)', hint: (d) => `${d.kpis.patients} registered` },
-  { to: '/invoices', label: 'Invoices', icon: 'bi-receipt', accent: 'var(--lx-indigo)', hint: (d) => `${d.kpis.invoices} total` },
+  { to: '/patients', label: 'Patients', icon: 'bi-people', accent: 'var(--lx-cyan)', hint: (d) => `${d.kpis?.patients ?? 0} registered` },
+  { to: '/invoices', label: 'Invoices', icon: 'bi-receipt', accent: 'var(--lx-indigo)', hint: (d) => `${d.kpis?.invoices ?? 0} total` },
   { to: '/lab-work', label: 'Lab Work', icon: 'bi-diagram-3', accent: 'var(--lx-teal)', hint: (d) => `${d.pipeline.PENDING} to collect · ${d.pipeline.RESULTED} to verify` },
   { to: '/catalog', label: 'Catalog', icon: 'bi-list-check', accent: 'var(--lx-teal)', hint: () => 'Manage tests' },
   { to: '/staff', label: 'Staff', icon: 'bi-person-badge', accent: 'var(--lx-cyan)', hint: () => 'Team & roles' },
@@ -44,12 +44,13 @@ type Activity = { icon: string; color: string; body: React.ReactNode; time: stri
 
 function buildActivity(d: Dashboard): Activity[] {
   const items: Activity[] = [];
-  if (d.kpis.todayInvoices > 0)
+  const kpis = d.kpis;
+  if (kpis && kpis.todayInvoices > 0)
     items.push({
       icon: 'bi-receipt',
       color: 'var(--lx-indigo)',
-      body: <><strong>{d.kpis.todayInvoices}</strong> invoice{d.kpis.todayInvoices > 1 ? 's' : ''} registered</>,
-      time: `${rupees(d.kpis.todayCollected)} collected today`,
+      body: <><strong>{kpis.todayInvoices}</strong> invoice{kpis.todayInvoices > 1 ? 's' : ''} registered</>,
+      time: `${rupees(kpis.todayCollected)} collected today`,
     });
   if (d.pipeline.PENDING > 0)
     items.push({ icon: 'bi-droplet-half', color: 'var(--lx-cyan)', body: <><strong>{d.pipeline.PENDING}</strong> sample{d.pipeline.PENDING > 1 ? 's' : ''} awaiting collection</>, time: 'Collection queue' });
@@ -57,9 +58,58 @@ function buildActivity(d: Dashboard): Activity[] {
     items.push({ icon: 'bi-clipboard-pulse', color: 'var(--lx-warning)', body: <><strong>{d.pipeline.RESULTED}</strong> result{d.pipeline.RESULTED > 1 ? 's' : ''} awaiting verification</>, time: 'Pathologist review' });
   if (d.pipeline.VERIFIED > 0)
     items.push({ icon: 'bi-patch-check', color: 'var(--lx-success)', body: <><strong>{d.pipeline.VERIFIED}</strong> test{d.pipeline.VERIFIED > 1 ? 's' : ''} verified</>, time: 'Ready to report' });
-  if (d.invoiceStatus.UNPAID > 0)
-    items.push({ icon: 'bi-hourglass-split', color: 'var(--lx-warning)', body: <><strong>{d.invoiceStatus.UNPAID}</strong> unpaid invoice{d.invoiceStatus.UNPAID > 1 ? 's' : ''}</>, time: `${rupees(d.kpis.outstanding)} outstanding` });
+  if (d.invoiceStatus && d.invoiceStatus.UNPAID > 0)
+    items.push({ icon: 'bi-hourglass-split', color: 'var(--lx-warning)', body: <><strong>{d.invoiceStatus.UNPAID}</strong> unpaid invoice{d.invoiceStatus.UNPAID > 1 ? 's' : ''}</>, time: `${rupees(kpis?.outstanding ?? 0)} outstanding` });
   return items;
+}
+
+// Compact, finance-free dashboard for Receptionist / Collector / Technician /
+// Pathologist — role-specific operational counts plus the sample pipeline. No
+// revenue is shown (and none is sent by the API for these roles).
+function RoleDashboard({ data }: { data: Dashboard }) {
+  const { user } = useAuth();
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  const pipeline = PIPELINE.map((p) => ({ ...p, value: data.pipeline[p.key] ?? 0 }));
+  const accents = ['var(--lx-teal)', 'var(--lx-cyan)', 'var(--lx-warning)', 'var(--lx-indigo)'];
+  return (
+    <>
+      <div className="lx-ctrl">
+        <div>
+          <p className="lx-ctrl-crumb"><i className="bi bi-grid-1x2" /> {user?.tenantName ?? 'LABIX'} <i className="bi bi-chevron-right" /> Dashboard</p>
+          <h1 className="lx-ctrl-title">Dashboard</h1>
+          <p className="lx-ctrl-sub">{today}</p>
+        </div>
+      </div>
+      <div className="row g-3">
+        {data.cards.map((c: DashboardCard, i) => (
+          <div key={c.key} className="col-6 col-lg-3">
+            <StatCard label={c.label} value={c.money ? rupees(c.value) : c.value} accent={accents[i % accents.length]} icon="bi-clipboard-data" />
+          </div>
+        ))}
+      </div>
+      <div className="lx-card lx-card-pad">
+        <div className="lx-chart-head">
+          <div>
+            <h3 className="lx-chart-title">Sample pipeline</h3>
+            <p className="lx-chart-sub">Tests by workflow stage</p>
+          </div>
+          <span className="lx-badge lx-badge-muted">{pipeline.reduce((s, p) => s + p.value, 0)} tests</span>
+        </div>
+        <div className="lx-kanban">
+          {pipeline.map((p) => (
+            <div key={p.key} className="lx-kan-col">
+              <div className="lx-kan-bar" style={{ ['--lx-kan' as string]: p.color } as React.CSSProperties} />
+              <div className="lx-kan-head">
+                <span className="lx-kan-name">{p.label}</span>
+                <span className="lx-kan-count">{p.value}</span>
+              </div>
+              {p.value > 0 ? <div className="lx-kan-card">{p.value} sample{p.value > 1 ? 's' : ''}</div> : <div className="lx-kan-empty">No samples</div>}
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
 }
 
 export function TenantDashboard() {
@@ -73,13 +123,20 @@ export function TenantDashboard() {
 
   if (isLoading || !data) return <Loader full />;
 
+  // Non-finance roles get a compact, revenue-free dashboard.
+  if (!data.finance) return <RoleDashboard data={data} />;
+
+  const kpis = data.kpis!;
+  const invoiceStatus = data.invoiceStatus ?? ({} as Record<InvoiceStatus, number>);
+  const revenueTrend = data.revenueTrend ?? [];
+
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
   const reachable = new Set(navForRole((user?.role ?? 'RECEPTIONIST') as Role).map((n) => n.to));
   const tiles = TILES.filter((t) => reachable.has(t.to));
 
   const pipeline = PIPELINE.map((p) => ({ ...p, value: data.pipeline[p.key] ?? 0 }));
-  const revMax = Math.max(1, ...data.revenueTrend.map((d) => d.amount));
-  const revTotal = data.revenueTrend.reduce((sum, d) => sum + d.amount, 0);
+  const revMax = Math.max(1, ...revenueTrend.map((d) => d.amount));
+  const revTotal = revenueTrend.reduce((sum, d) => sum + d.amount, 0);
   const activity = buildActivity(data);
 
   return (
@@ -106,16 +163,16 @@ export function TenantDashboard() {
       {/* KPI row — compact, equal height, single-line labels */}
       <div className="row g-3">
         <div className="col-6 col-lg-3">
-          <StatCard label="Collected" value={rupees(data.kpis.todayCollected)} caption="Today" icon="bi-cash-coin" accent="var(--lx-green)" />
+          <StatCard label="Collected" value={rupees(kpis.todayCollected)} caption="Today" icon="bi-cash-coin" accent="var(--lx-green)" />
         </div>
         <div className="col-6 col-lg-3">
-          <StatCard label="Outstanding" value={rupees(data.kpis.outstanding)} caption="Unpaid balance" icon="bi-hourglass-split" accent="var(--lx-warning)" />
+          <StatCard label="Outstanding" value={rupees(kpis.outstanding)} caption="Unpaid balance" icon="bi-hourglass-split" accent="var(--lx-warning)" />
         </div>
         <div className="col-6 col-lg-3">
-          <StatCard label="Patients" value={data.kpis.patients} caption="Registered" icon="bi-people" accent="var(--lx-cyan)" />
+          <StatCard label="Patients" value={kpis.patients} caption="Registered" icon="bi-people" accent="var(--lx-cyan)" />
         </div>
         <div className="col-6 col-lg-3">
-          <StatCard label="Invoices" value={data.kpis.invoices} caption="All time" icon="bi-receipt" accent="var(--lx-indigo)" />
+          <StatCard label="Invoices" value={kpis.invoices} caption="All time" icon="bi-receipt" accent="var(--lx-indigo)" />
         </div>
       </div>
 
@@ -174,14 +231,14 @@ export function TenantDashboard() {
                 <h3 className="lx-chart-title">Billing</h3>
                 <p className="lx-chart-sub">Invoices by payment status</p>
               </div>
-              <span className="lx-badge lx-badge-indigo">{rupees(data.kpis.collected)} collected</span>
+              <span className="lx-badge lx-badge-indigo">{rupees(kpis.collected)} collected</span>
             </div>
             {INVOICE_STATUS.map((s) => (
               <div key={s.key} className="lx-sumrow">
                 <span className="lx-sumrow-l">
                   <span className={`lx-badge ${s.badge}`}>{s.label}</span>
                 </span>
-                <span className="lx-sumrow-val">{data.invoiceStatus[s.key] ?? 0}</span>
+                <span className="lx-sumrow-val">{invoiceStatus[s.key] ?? 0}</span>
               </div>
             ))}
           </div>
@@ -198,7 +255,7 @@ export function TenantDashboard() {
             </div>
             {revTotal > 0 ? (
               <div className="lx-revlist">
-                {data.revenueTrend.map((d) => (
+                {revenueTrend.map((d) => (
                   <div key={d.date} className="lx-revrow">
                     <span className="lx-revrow-date">
                       {new Date(d.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}

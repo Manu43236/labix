@@ -1,11 +1,13 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, WorkflowStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NumberService } from '../common/number.service';
 import { ContainersService } from '../containers/containers.service';
 import { RangesService } from '../ranges/ranges.service';
-import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto, RejectSampleDto, SendBackDto } from './dto';
+import { InvoicesService } from '../invoices/invoices.service';
+import { PatientsService } from '../patients/patients.service';
+import { AddSamplesDto, CollectDto, CollectSampleDto, EnterResultDto, NewCollectionDto, RejectSampleDto, SendBackDto } from './dto';
 
 // Collection → results → verification. Each lab item moves through:
 // PENDING → COLLECTED → RECEIVED → IN_PROGRESS → RESULTED → VERIFIED
@@ -22,7 +24,93 @@ export class WorkflowService {
     private numbers: NumberService,
     private containers: ContainersService,
     private ranges: RangesService,
+    private invoices: InvoicesService,
+    private patients: PatientsService,
   ) {}
+
+  // ---- New Collection (COLLECTOR one-shot, offline-safe) ----
+  //
+  // Creates everything a home collection needs in one call: resolve/create the
+  // patient, open the visit (+ its test ids), take payment, and collect the
+  // samples so the visit lands in the Technician queue. Idempotent on
+  // `idempotencyKey`: a retried offline capture carries the same key and gets the
+  // already-created visit back instead of a duplicate (the unique DB constraint
+  // is the hard guarantee; this just returns a friendly result on the fast path).
+  async createCollection(tenantId: string, dto: NewCollectionDto, actorId: string) {
+    const existing = await this.prisma.invoice.findUnique({ where: { idempotencyKey: dto.idempotencyKey } });
+    if (existing) {
+      if (existing.tenantId !== tenantId) throw new ForbiddenException('Collection belongs to another lab');
+      return this.invoices.findOne(tenantId, existing.id);
+    }
+
+    // Resolve the patient: existing id wins; otherwise register a new member on
+    // this mobile (force: shared-household numbers must not be blocked here).
+    let patientId = dto.patient.id;
+    if (!patientId) {
+      if (!dto.patient.name || !dto.patient.gender || dto.patient.age == null) {
+        throw new BadRequestException('New patient needs name, gender and age');
+      }
+      const patient = await this.patients.create(
+        tenantId,
+        {
+          name: dto.patient.name,
+          mobile: dto.patient.mobile,
+          gender: dto.patient.gender,
+          age: dto.patient.age,
+          relation: dto.patient.relation,
+          address: dto.patient.address,
+          force: true,
+        },
+        actorId,
+      );
+      patientId = patient.id;
+    }
+
+    // Open the visit, stamping the idempotency key. A racing retry loses the
+    // unique-key insert and is mapped back to the existing visit.
+    let invoice: { id: string; items: { id: string }[] };
+    try {
+      invoice = await this.invoices.create(
+        tenantId,
+        { patientId, items: dto.items, discount: dto.discount },
+        actorId,
+        dto.idempotencyKey,
+      );
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        const dup = await this.prisma.invoice.findUnique({ where: { idempotencyKey: dto.idempotencyKey } });
+        if (dup) return this.invoices.findOne(tenantId, dup.id);
+      }
+      throw e;
+    }
+
+    if (dto.payment) {
+      await this.invoices.addPayment(tenantId, invoice.id, dto.payment, actorId);
+    }
+
+    // Collect every ordered test's samples now (default) so the visit advances to
+    // the Technician queue. collect() is idempotent and assigns serials.
+    if (dto.collectNow !== false) {
+      for (const item of invoice.items) {
+        await this.collect(
+          tenantId,
+          item.id,
+          { collectedAt: dto.collectedAt, sampleCondition: dto.sampleCondition, remarks: dto.remarks },
+          actorId,
+        );
+      }
+    }
+
+    await this.audit.log({
+      userId: actorId,
+      tenantId,
+      action: 'NEW_COLLECTION',
+      entity: 'Invoice',
+      entityId: invoice.id,
+      meta: { idempotencyKey: dto.idempotencyKey, items: dto.items.length, collected: dto.collectNow !== false, paid: !!dto.payment },
+    });
+    return this.invoices.findOne(tenantId, invoice.id);
+  }
 
   private async getItem(tenantId: string, itemId: string) {
     const item = await this.prisma.invoiceItem.findFirst({

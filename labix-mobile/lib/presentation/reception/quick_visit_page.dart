@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:labix_mobile/core/format.dart';
+import 'package:labix_mobile/core/input.dart';
 import 'package:labix_mobile/core/network/api_client.dart';
 import 'package:labix_mobile/core/theme/app_theme.dart';
 import 'package:labix_mobile/domain/billing.dart';
@@ -27,7 +28,7 @@ class _QuickVisitPageState extends ConsumerState<QuickVisitPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('New Visit'),
+        title: const Text('Came for Test'),
         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => context.go('/patients')),
       ),
       body: Column(
@@ -142,7 +143,7 @@ class _PatientStepState extends ConsumerState<_PatientStep> {
   }
 
   Future<void> _find() async {
-    if (!RegExp(r'^[0-9]{10}$').hasMatch(_mobile.text.trim())) return;
+    if (!LabixInput.isMobile(_mobile.text)) return;
     setState(() => _busy = true);
     final p = await ref.read(billingRepositoryProvider).lookupPatient(_mobile.text.trim());
     setState(() {
@@ -182,8 +183,10 @@ class _PatientStepState extends ConsumerState<_PatientStep> {
         TextField(
           controller: _mobile,
           keyboardType: TextInputType.phone,
+          inputFormatters: LabixInput.mobile,
           decoration: InputDecoration(
             labelText: 'Mobile Number',
+            hintText: '10-digit mobile',
             suffixIcon: TextButton(onPressed: _busy ? null : _find, child: const Text('Find')),
           ),
           onSubmitted: (_) => _find(),

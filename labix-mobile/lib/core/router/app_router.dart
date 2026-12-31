@@ -5,12 +5,14 @@ import 'package:labix_mobile/presentation/auth/auth_controller.dart';
 import 'package:labix_mobile/presentation/auth/login_page.dart';
 import 'package:labix_mobile/presentation/collection/collect_form_page.dart';
 import 'package:labix_mobile/presentation/collection/collection_queue_page.dart';
+import 'package:labix_mobile/presentation/collection/new_collection_page.dart';
 import 'package:labix_mobile/presentation/dashboard/dashboard_page.dart';
 import 'package:labix_mobile/presentation/pathologist/verify_page.dart';
 import 'package:labix_mobile/presentation/placeholder/placeholder_page.dart';
 import 'package:labix_mobile/presentation/reception/invoices_page.dart';
 import 'package:labix_mobile/presentation/reception/quick_visit_page.dart';
 import 'package:labix_mobile/presentation/reception/reception_home_page.dart';
+import 'package:labix_mobile/presentation/reports/reports_page.dart';
 import 'package:labix_mobile/presentation/technician/results_page.dart';
 import 'package:labix_mobile/presentation/shell/app_shell.dart';
 import 'package:labix_mobile/presentation/shell/nav_config.dart';
@@ -32,6 +34,7 @@ Widget _screenFor(String route) => switch (route) {
       '/invoices' => const InvoicesPage(),
       '/dashboard' => const DashboardPage(),
       '/verify' => const VerifyPage(),
+      '/reports' => const ReportsPage(),
       _ => PlaceholderPage(title: _titleFor(route), icon: _iconFor(route)),
     };
 
@@ -72,6 +75,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => CollectFormPage(itemId: state.pathParameters['id']!),
       ),
       GoRoute(path: '/new-visit', builder: (_, __) => const QuickVisitPage()),
+      GoRoute(path: '/new-collection', builder: (_, __) => const NewCollectionPage()),
       ShellRoute(
         builder: (context, state, child) =>
             AppShell(location: state.matchedLocation, child: child),

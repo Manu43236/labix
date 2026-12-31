@@ -22,7 +22,9 @@ export class PatientsController {
   }
 
   // Returns ALL patients on this mobile (family members), not just one.
+  // COLLECTOR may look up (New Collection patient step) but not list/edit patients.
   @Get('lookup')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.RECEPTIONIST, Role.COLLECTOR)
   lookup(@Query('mobile') mobile: string, @CurrentUser() user: AuthUser) {
     return this.patients.findManyByMobile(this.tenantOf(user), mobile);
   }

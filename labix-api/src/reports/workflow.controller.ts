@@ -3,7 +3,7 @@ import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user';
 import { paginated } from '../common/api-response';
 import { Roles } from '../common/roles.decorator';
-import { AddSamplesDto, CollectDto, CollectGroupDto, CollectSampleDto, EnterResultDto, RejectSampleDto, SendBackDto } from './dto';
+import { AddSamplesDto, CollectDto, CollectGroupDto, CollectSampleDto, EnterResultDto, NewCollectionDto, RejectSampleDto, SendBackDto } from './dto';
 import { WorkflowService } from './workflow.service';
 
 @Controller('workflow')
@@ -21,6 +21,16 @@ export class WorkflowController {
   private respond<T>(res: { items: T[]; total: number }, page?: string, limit?: string) {
     if (!limit) return res.items;
     return paginated(res.items, res.total, Number(page) || 1, Number(limit));
+  }
+
+  // ---- New Collection (COLLECTOR one-shot, offline-safe) ----
+  // Creates patient + visit + payment + sample collection in one idempotent call.
+  // ADMIN/MANAGER get it too; the Receptionist uses the "Came for Test" (visit)
+  // flow instead.
+  @Post('new-collection')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.COLLECTOR)
+  newCollection(@Body() dto: NewCollectionDto, @CurrentUser() user: AuthUser) {
+    return this.workflow.createCollection(this.tenantOf(user), dto, user.sub);
   }
 
   // ---- Collection (COLLECTOR) ----

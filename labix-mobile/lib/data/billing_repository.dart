@@ -6,10 +6,20 @@ class BillingRepository {
   BillingRepository(this._api);
   final ApiClient _api;
 
-  Future<PatientLite?> lookupPatient(String mobile) async {
+  /// All family members registered on a mobile (the endpoint returns an array).
+  Future<List<PatientLite>> lookupFamily(String mobile) async {
     final data = await _api.get('/patients/lookup', query: {'mobile': mobile});
-    if (data == null) return null;
-    return PatientLite.fromJson(data as Map<String, dynamic>);
+    if (data is! List) return const [];
+    return data
+        .map((e) => PatientLite.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// First member on a mobile, or null. (The lookup endpoint returns an array —
+  /// the old single-cast crashed on existing patients.)
+  Future<PatientLite?> lookupPatient(String mobile) async {
+    final list = await lookupFamily(mobile);
+    return list.isEmpty ? null : list.first;
   }
 
   Future<List<PatientLite>> recentPatients({String search = ''}) async {

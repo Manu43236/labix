@@ -35,6 +35,8 @@ class CollectionRepository {
 
   List<PendingCollection> get pending => _store.all();
 
+  List<PendingNewCollection> get pendingNewCollections => _store.allNewCollections();
+
   /// Capture a collection. Persists locally first (so nothing is lost), then
   /// attempts delivery. Returns whether it reached the server or was queued.
   Future<CollectOutcome> submit(PendingCollection capture) async {
@@ -47,12 +49,32 @@ class CollectionRepository {
     return CollectOutcome.queued;
   }
 
-  /// Replay everything parked in the queue. Safe to call repeatedly.
+  /// Capture a whole New Collection. Persists locally first (keyed by its
+  /// idempotency key, so nothing is lost and a retry can't duplicate), then
+  /// attempts delivery. Returns whether it reached the server or was queued.
+  Future<CollectOutcome> submitNewCollection(PendingNewCollection capture) async {
+    await _store.upsertNewCollection(capture);
+    final delivered = await _tryDeliverNew(capture);
+    if (delivered) {
+      await _store.removeNewCollection(capture.idempotencyKey);
+      return CollectOutcome.synced;
+    }
+    return CollectOutcome.queued;
+  }
+
+  /// Replay everything parked in the queue (per-item collections + whole New
+  /// Collections). Safe to call repeatedly — the server dedupes both.
   Future<SyncReport> syncPending() async {
     var synced = 0;
     for (final capture in _store.all()) {
       if (await _tryDeliver(capture)) {
         await _store.remove(capture.itemId);
+        synced++;
+      }
+    }
+    for (final capture in _store.allNewCollections()) {
+      if (await _tryDeliverNew(capture)) {
+        await _store.removeNewCollection(capture.idempotencyKey);
         synced++;
       }
     }
@@ -107,6 +129,17 @@ class CollectionRepository {
     } on ApiException catch (e) {
       // Server reached (even an error) → delivered; the collect is idempotent
       // and a 4xx won't be fixed by retrying. Null status = offline → keep.
+      return e.statusCode != null;
+    }
+  }
+
+  Future<bool> _tryDeliverNew(PendingNewCollection capture) async {
+    try {
+      await _api.post('/workflow/new-collection', body: capture.payload);
+      return true;
+    } on ApiException catch (e) {
+      // Server reached (even a 4xx) → delivered; create is idempotent on the
+      // key so a retry returns the same visit. Null status = offline → keep.
       return e.statusCode != null;
     }
   }

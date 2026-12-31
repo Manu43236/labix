@@ -214,8 +214,23 @@ export interface ReportData {
   locked: boolean;
 }
 
+export interface DashboardCard {
+  key: string;
+  label: string;
+  value: number;
+  money?: boolean;
+}
+
 export interface Dashboard {
-  kpis: {
+  // Which role this payload was built for, and whether finance figures are
+  // included (ADMIN/MANAGER only — the API, not the UI, gates revenue).
+  role: Role;
+  finance: boolean;
+  // Role-specific operational counts (no revenue). Present for every role.
+  cards: DashboardCard[];
+  pipeline: Record<WorkflowStatus, number>;
+  // Finance block — present only when `finance` is true.
+  kpis?: {
     patients: number;
     invoices: number;
     billed: number;
@@ -224,9 +239,8 @@ export interface Dashboard {
     todayCollected: number;
     todayInvoices: number;
   };
-  invoiceStatus: Record<InvoiceStatus, number>;
-  pipeline: Record<WorkflowStatus, number>;
-  revenueTrend: Array<{ date: string; amount: number }>;
+  invoiceStatus?: Record<InvoiceStatus, number>;
+  revenueTrend?: Array<{ date: string; amount: number }>;
 }
 
 export interface PlatformOverview {

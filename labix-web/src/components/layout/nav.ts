@@ -10,6 +10,9 @@ export interface NavItem {
 
 const ALL_TENANT: Role[] = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'COLLECTOR', 'TECHNICIAN', 'PATHOLOGIST'];
 
+// Role tabs per the RBAC spec. Lab Work is split into Collection / Results /
+// Verify / Reports and shown per role; Visits folds into the Patients/Invoices
+// flow (no longer a top-level tab, its routes still resolve for deep links).
 export const NAV: NavItem[] = [
   // Super Admin
   { to: '/', label: 'Overview', icon: 'bi-grid-1x2', roles: ['SUPER_ADMIN'], section: 'Platform' },
@@ -18,15 +21,15 @@ export const NAV: NavItem[] = [
   { to: '/masters/units', label: 'Units', icon: 'bi-rulers', roles: ['SUPER_ADMIN'], section: 'Platform' },
   { to: '/masters/containers', label: 'Containers', icon: 'bi-eyedropper', roles: ['SUPER_ADMIN'], section: 'Platform' },
 
-  // Tenant workspace (top-level)
+  // Tenant workspace — role tabs
   { to: '/', label: 'Dashboard', icon: 'bi-grid-1x2', roles: ALL_TENANT, section: 'Lab' },
   { to: '/patients', label: 'Patients', icon: 'bi-people', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Lab' },
-  // Visits = every order/entry (the Came-for-Test landing). An entry becomes an
-  // Invoice only once its invoice number is minted on first payment.
-  { to: '/visits', label: 'Visits', icon: 'bi-clipboard2-pulse', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Lab' },
   { to: '/invoices', label: 'Invoices', icon: 'bi-receipt', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'], section: 'Lab' },
-  // One merged item for Collection → Result Entry → Verification → Reports.
-  { to: '/lab-work', label: 'Lab Work', icon: 'bi-diagram-3', roles: ALL_TENANT, section: 'Lab' },
+  { to: '/collection', label: 'Collection', icon: 'bi-droplet-half', roles: ['ADMIN', 'MANAGER', 'COLLECTOR'], section: 'Lab' },
+  { to: '/results', label: 'Results', icon: 'bi-clipboard-pulse', roles: ['ADMIN', 'MANAGER', 'TECHNICIAN'], section: 'Lab' },
+  { to: '/verify', label: 'Verify', icon: 'bi-patch-check', roles: ['ADMIN', 'MANAGER', 'PATHOLOGIST'], section: 'Lab' },
+  // Reports: Collector + Technician excluded (matches the API's REPORT_ROLES and spec).
+  { to: '/reports', label: 'Reports', icon: 'bi-file-earmark-medical', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'PATHOLOGIST'], section: 'Lab' },
 
   // Administration
   { to: '/catalog', label: 'Test Catalog', icon: 'bi-list-check', roles: ['ADMIN'], section: 'Administration' },
@@ -46,9 +49,9 @@ const LANDING: Record<Role, string> = {
   ADMIN: '/',
   MANAGER: '/',
   RECEPTIONIST: '/patients',
-  COLLECTOR: '/lab-work',
-  TECHNICIAN: '/lab-work',
-  PATHOLOGIST: '/lab-work',
+  COLLECTOR: '/collection',
+  TECHNICIAN: '/results',
+  PATHOLOGIST: '/verify',
 };
 
 export const landingFor = (role: Role): string => LANDING[role] ?? '/';

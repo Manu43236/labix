@@ -25,6 +25,8 @@ class CollectionQueuePage extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(14),
         children: [
+          const _NewCollectionButton(),
+          const SizedBox(height: 12),
           if (pending > 0) _SyncBanner(pending: pending),
           queue.when(
             loading: () => const Padding(
@@ -41,6 +43,44 @@ class CollectionQueuePage extends ConsumerWidget {
                   ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The Collector's main action — start a full New Collection (register, bill,
+/// collect) in one flow. The headline fix: Collectors previously had the queue
+/// only, no way to create a collection.
+class _NewCollectionButton extends StatelessWidget {
+  const _NewCollectionButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: LabixColors.navy,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => context.go('/new-collection'),
+        child: const Padding(
+          padding: EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Icon(Icons.add_circle_outline, color: Colors.white, size: 28),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('New Collection', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
+                    Text('Register, bill, take payment and collect',
+                        style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: Colors.white70),
+            ],
+          ),
+        ),
       ),
     );
   }

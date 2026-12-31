@@ -180,3 +180,44 @@ class PendingCollection extends Equatable {
   @override
   List<Object?> get props => [itemId];
 }
+
+/// A whole New Collection captured by the Collector, waiting to reach the
+/// server. Persisted locally so a home collection can be created fully offline;
+/// replayed on sync. Keyed by [idempotencyKey] so a retry never duplicates the
+/// visit (the server dedupes on the same key).
+class PendingNewCollection extends Equatable {
+  const PendingNewCollection({
+    required this.idempotencyKey,
+    required this.payload,
+    required this.patientName,
+    required this.testCount,
+    required this.capturedAt,
+  });
+
+  final String idempotencyKey;
+  // The ready-to-POST request body for /workflow/new-collection.
+  final Map<String, dynamic> payload;
+  final String patientName; // for the pending-sync UI
+  final int testCount;
+  final DateTime capturedAt;
+
+  Map<String, dynamic> toJson() => {
+        'idempotencyKey': idempotencyKey,
+        'payload': payload,
+        'patientName': patientName,
+        'testCount': testCount,
+        'capturedAt': capturedAt.toIso8601String(),
+      };
+
+  factory PendingNewCollection.fromJson(Map<String, dynamic> j) =>
+      PendingNewCollection(
+        idempotencyKey: j['idempotencyKey'] as String,
+        payload: (j['payload'] as Map).cast<String, dynamic>(),
+        patientName: (j['patientName'] as String?) ?? '—',
+        testCount: (j['testCount'] as num?)?.toInt() ?? 0,
+        capturedAt: DateTime.tryParse(j['capturedAt'] as String? ?? '') ?? DateTime.now(),
+      );
+
+  @override
+  List<Object?> get props => [idempotencyKey];
+}
