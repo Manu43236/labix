@@ -1,6 +1,6 @@
 # Deploy the LABIX API to the EC2 box on push to main.
 # Secrets (GitHub repo → Settings → Secrets): EC2_HOST, EC2_USER, EC2_SSH_KEY.
-# The box already has the repo checked out and .env present; this just pulls,
+# The box has the repo at /opt/labix with .env.prod present; this pulls,
 # rebuilds the api image, and rolls it. migrate deploy runs in the entrypoint.
 name: deploy-api
 
@@ -30,7 +30,7 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             set -e
-            cd ~/LABIX
+            cd /opt/labix
             git pull --ff-only
-            docker compose -f docker-compose.prod.yml up -d --build api nginx
+            docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build api nginx
             docker image prune -f

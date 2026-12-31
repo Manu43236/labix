@@ -62,6 +62,21 @@ is fine (see decisions), but the compute and data are isolated.
 Everything else (domains, ports, CORS origin, API base URL) is fixed by the
 brief and already baked into the config files.
 
+### Live resources (provisioned 31 Dec 2026, ap-south-1, account 049768597314)
+
+| Resource | Value |
+|---|---|
+| EC2 instance | `i-08f104b44c98dc234` (`labix-api`, t3.small, Ubuntu 24.04, 30 GB gp3) |
+| Elastic IP | `13.205.249.63` |
+| Security group | `sg-0caa7e31e2b9d5c48` (22 / 80 / 443) |
+| IAM role / profile | `labix-ec2-role` (scoped S3 policy, no access keys) |
+| S3 files bucket | `labix-prod-files-049768597314` (private) |
+| S3 backups bucket | `labix-prod-backups-049768597314` (private, versioned) |
+| API DNS | `api.thelabix.com` → `13.205.249.63` (DNS-only, for certbot HTTP-01) |
+| SSH key | AWS key pair `labix-prod`; `~/.ssh/labix-prod.pem` on the admin Mac |
+| Repo on box | `/opt/labix` · env file `/opt/labix/.env.prod` (chmod 600) |
+| Web console | Cloudflare Pages `labix-web`, `console.thelabix.com`, Pages env `VITE_API_URL=https://api.thelabix.com/api` |
+
 ---
 
 ## 3. Prerequisites checklist
@@ -109,36 +124,52 @@ brief and already baked into the config files.
     sudo usermod -aG docker $USER   # re-login after this
     ```
 
-### 4.5 TLS + API DNS
-14. Cloudflare → SSL/TLS → **Origin Server → Create Certificate** (covers
-    `api.thelabix.com`). Save the cert as `deploy/nginx/certs/origin.pem` and key
-    as `deploy/nginx/certs/origin.key` on the box (dir is gitignored).
-15. Cloudflare → SSL/TLS → Overview → set mode to **Full (strict)**.
-16. Cloudflare → DNS → add **A record `api` → the Elastic IP**, **Proxied (orange)**.
-    - *Alternative if ever served DNS-only (grey cloud):* swap nginx TLS to certbot/
-      Let's Encrypt — install certbot, issue for `api.thelabix.com`, point nginx at
-      `/etc/letsencrypt/...`, add the renewal timer. Not needed for the proxied path.
+### 4.5 API DNS
+14. Cloudflare → DNS → `A api → 13.205.249.63`, **DNS-only (grey cloud)** so
+    the Let's Encrypt HTTP-01 challenge can reach the origin on port 80.
+    (Optional later: move behind the Cloudflare proxy and switch nginx to a
+    Cloudflare Origin Certificate — not required for the certbot path.)
 
-### 4.6 First deploy
-17. On the box: `git clone <repo> ~/LABIX && cd ~/LABIX`.
-18. `cp .env.prod.example .env`, fill in **real secrets**, `chmod 600 .env`.
-    Secrets live **only** in this file on the server (and in GitHub/Cloudflare for
-    CI) — never in the repo.
-19. Bring the stack up (first build may take a few minutes):
+### 4.6 First deploy (actual paths)
+The user-data bootstrap already installed Docker/git/AWS CLI, cloned the repo to
+`/opt/labix`, and created an empty `/opt/labix/.env.prod` (chmod 600). It writes
+`/opt/labix/bootstrap.done` when finished — wait for that before deploying.
+
+15. Fill `/opt/labix/.env.prod` with real secrets (the admin Mac copies them
+    from `~/.labix-prod/compose.env` via `scp`). Buckets:
+    `S3_BUCKET=labix-prod-files-049768597314`,
+    `BACKUP_S3_BUCKET=labix-prod-backups-049768597314`. Secrets live **only** in
+    this file on the server — never in the repo.
+16. **TLS (certbot, one-time).** Seed a throwaway self-signed cert so nginx can
+    boot on :443, bring the stack up, then replace it with a real Let's Encrypt
+    cert and reload:
     ```bash
-    docker compose -f docker-compose.prod.yml up -d --build
+    cd /opt/labix
+    D=deploy/certbot/conf/live/api.thelabix.com
+    mkdir -p "$D" deploy/certbot/www
+    openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+      -keyout "$D/privkey.pem" -out "$D/fullchain.pem" -subj "/CN=api.thelabix.com"
+    docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+    rm -rf deploy/certbot/conf/live/api.thelabix.com \
+           deploy/certbot/conf/archive/api.thelabix.com \
+           deploy/certbot/conf/renewal/api.thelabix.com.conf
+    docker compose -f docker-compose.prod.yml --profile certbot --env-file .env.prod run --rm \
+      certbot certonly --webroot -w /var/www/certbot -d api.thelabix.com \
+      --email admin@thelabix.com --agree-tos --no-eff-email --non-interactive
+    docker compose -f docker-compose.prod.yml --env-file .env.prod exec nginx nginx -s reload
     ```
     The API entrypoint runs `prisma migrate deploy` automatically on boot.
-20. **Seed once** (Super Admin + master library) — deliberate one-off:
+17. **Seed once** (Super Admin + master library) — deliberate one-off:
     ```bash
-    docker compose -f docker-compose.prod.yml exec api npm run db:seed
+    docker compose -f docker-compose.prod.yml --env-file .env.prod exec api npm run db:seed
     ```
 
 ### 4.7 Backups + CI secrets
-21. Create the S3 buckets (§7). Add a `docker compose ... exec` cron for backups (§8).
-22. Add GitHub repo secrets: `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`,
-    `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and repo **variable** `VITE_API_URL`.
-    Push to `main` now deploys API → EC2 and web → Pages automatically.
+18. Add the daily backup cron (§8); retention via S3 lifecycle on the backups bucket.
+19. GitHub secrets set: `EC2_HOST=13.205.249.63`, `EC2_USER=ubuntu`, `EC2_SSH_KEY`
+    (from `labix-prod.pem`), plus repo variable `VITE_API_URL`. Web deploys run via
+    the Pages Git integration (the wrangler workflow was removed). Push to `main`
+    now auto-deploys the API to EC2 and rebuilds the Pages console.
 
 ### 4.8 Smoke tests
 23. `curl https://api.thelabix.com/api/health` → `{"status":"ok","service":"labix-api"}`.

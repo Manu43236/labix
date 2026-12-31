@@ -61,8 +61,22 @@ services:
       - "443:443"
     volumes:
       - ./deploy/nginx/labix-api.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./deploy/nginx/certs:/etc/nginx/certs:ro
+      - ./deploy/certbot/conf:/etc/letsencrypt:ro
+      - ./deploy/certbot/www:/var/www/certbot:ro
     networks: [labix]
+
+  # Run on demand only (profile): issue + renew Let's Encrypt certs via webroot.
+  #   issue : docker compose -f docker-compose.prod.yml --profile certbot run --rm certbot \
+  #             certonly --webroot -w /var/www/certbot -d api.thelabix.com \
+  #             --email admin@thelabix.com --agree-tos --no-eff-email --non-interactive
+  #   renew : docker compose -f docker-compose.prod.yml --profile certbot run --rm certbot renew
+  #           (then: docker compose -f docker-compose.prod.yml exec nginx nginx -s reload)
+  certbot:
+    image: certbot/certbot
+    profiles: ["certbot"]
+    volumes:
+      - ./deploy/certbot/conf:/etc/letsencrypt
+      - ./deploy/certbot/www:/var/www/certbot
 
 volumes:
   labix_mysql_data:

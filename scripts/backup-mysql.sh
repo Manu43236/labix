@@ -6,7 +6,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."            # repo root (where docker-compose.prod.yml lives)
-set -a; [ -f .env ] && . ./.env; set +a
+set -a; [ -f .env.prod ] && . ./.env.prod; set +a
 
 : "${BACKUP_S3_BUCKET:?set BACKUP_S3_BUCKET in .env}"
 : "${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}"
