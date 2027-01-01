@@ -31,6 +31,16 @@ class CollectionRepository {
         .toList();
   }
 
+  /// Collection history (collected samples). The server auto-scopes a COLLECTOR
+  /// to their own collections; [from]/[to] are yyyy-MM-dd (default today).
+  Future<CollectionHistoryResult> fetchHistory({String? from, String? to}) async {
+    final data = await _api.get('/workflow/collection/history', query: {
+      if (from != null) 'from': from,
+      if (to != null) 'to': to,
+    }) as Map<String, dynamic>;
+    return CollectionHistoryResult.fromJson(data);
+  }
+
   int get pendingCount => _store.count;
 
   List<PendingCollection> get pending => _store.all();
@@ -103,6 +113,29 @@ class CollectionRepository {
       },
     );
     return CollectionQueueItem.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Add ad-hoc samples to a test (blood/urine/swab/custom beyond the predefined
+  /// set). Reopens the test to Collection if it had already advanced. Mirrors the
+  /// web "Add sample" control. Returns the updated queue row.
+  Future<CollectionQueueItem> addSamples(String itemId, List<String> sampleTypes) async {
+    final data = await _api.post('/workflow/items/$itemId/samples', body: {'sampleTypes': sampleTypes});
+    return CollectionQueueItem.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Collect several samples as ONE shared tube — they share a single serial.
+  Future<void> collectGroup(
+    List<String> sampleIds, {
+    DateTime? collectedAt,
+    String? condition,
+    String? remarks,
+  }) async {
+    await _api.post('/workflow/samples/collect-group', body: {
+      'sampleIds': sampleIds,
+      'collectedAt': (collectedAt ?? DateTime.now()).toUtc().toIso8601String(),
+      if (condition != null && condition.isNotEmpty) 'condition': condition,
+      if (remarks != null && remarks.isNotEmpty) 'remarks': remarks,
+    });
   }
 
   /// Reject a collected sample → it returns to Collection for recollection.

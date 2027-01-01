@@ -138,3 +138,28 @@ class ReportDetail extends Equatable {
   @override
   List<Object?> get props => [reportNumber, locked, tests];
 }
+
+/// Prepared WhatsApp send link for a report (from POST /reports/invoice/:id/send).
+class ReportSendLink extends Equatable {
+  const ReportSendLink({
+    required this.link,
+    required this.waUrl,
+    required this.mobile,
+    required this.message,
+  });
+
+  final String link; // secure public report URL (/r/<token>)
+  final String waUrl; // wa.me chat deep link with the message prefilled
+  final String mobile; // 91XXXXXXXXXX, digits only
+  final String message;
+
+  factory ReportSendLink.fromJson(Map<String, dynamic> j) => ReportSendLink(
+        link: j['link'] as String,
+        waUrl: j['waUrl'] as String,
+        mobile: (j['mobile'] as String?) ?? '',
+        message: (j['message'] as String?) ?? '',
+      );
+
+  @override
+  List<Object?> get props => [link, waUrl, mobile];
+}

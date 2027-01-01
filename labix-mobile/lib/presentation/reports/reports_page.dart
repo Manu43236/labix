@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:labix_mobile/core/network/api_client.dart';
 import 'package:labix_mobile/core/theme/app_theme.dart';
 import 'package:labix_mobile/domain/report.dart';
 import 'package:labix_mobile/presentation/reports/reports_providers.dart';
@@ -89,6 +92,8 @@ class _ReportSheet extends ConsumerWidget {
                 child: Text('Preview — full report unlocks after payment.',
                     style: TextStyle(color: LabixColors.warning, fontSize: 12.5, fontWeight: FontWeight.w600)),
               ),
+            const SizedBox(height: 12),
+            _SendActions(invoiceId: invoiceId),
             const SizedBox(height: 14),
             for (final t in d.tests) ...[
               Text(t.testName, style: const TextStyle(fontWeight: FontWeight.w700, color: LabixColors.teal)),
@@ -99,6 +104,76 @@ class _ReportSheet extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Send-on-WhatsApp action for a report. Only roles that reach the Reports tab
+/// (Admin/Manager/Receptionist/Pathologist) see this; the API enforces it too.
+/// No auto-send: we open the patient's wa.me chat with the message prefilled and
+/// the user taps send. A copy-link fallback covers a wrong number / no WhatsApp.
+class _SendActions extends ConsumerStatefulWidget {
+  const _SendActions({required this.invoiceId});
+  final String invoiceId;
+
+  @override
+  ConsumerState<_SendActions> createState() => _SendActionsState();
+}
+
+class _SendActionsState extends ConsumerState<_SendActions> {
+  bool _busy = false;
+  ReportSendLink? _sent;
+
+  Future<void> _send() async {
+    setState(() => _busy = true);
+    try {
+      final link = await ref.read(reportsRepositoryProvider).sendLink(widget.invoiceId);
+      if (!mounted) return;
+      setState(() => _sent = link);
+      final uri = Uri.parse(link.waUrl);
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        if (mounted) _toast('Could not open WhatsApp — copy the link instead');
+      }
+    } on ApiException catch (e) {
+      if (mounted) _toast(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _copy() async {
+    final link = _sent;
+    if (link == null) return;
+    await Clipboard.setData(ClipboardData(text: link.link));
+    if (mounted) _toast('Link copied');
+  }
+
+  void _toast(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
+          onPressed: _busy ? null : _send,
+          icon: const Icon(Icons.chat),
+          label: Text(_busy ? 'Preparing…' : _sent != null ? 'Resend on WhatsApp' : 'Send on WhatsApp'),
+        ),
+        if (_sent != null) ...[
+          const SizedBox(height: 8),
+          Text('WhatsApp chat opened for +${_sent!.mobile}. Tap send there, or copy the link if the number is wrong.',
+              style: const TextStyle(color: LabixColors.textMuted, fontSize: 12)),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            onPressed: _copy,
+            icon: const Icon(Icons.copy, size: 18),
+            label: const Text('Copy link'),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -4,12 +4,49 @@ import 'package:go_router/go_router.dart';
 import 'package:labix_mobile/core/format.dart';
 import 'package:labix_mobile/core/theme/app_theme.dart';
 import 'package:labix_mobile/domain/collection.dart';
+import 'package:labix_mobile/domain/role.dart';
+import 'package:labix_mobile/presentation/auth/auth_controller.dart';
 import 'package:labix_mobile/presentation/collection/collection_providers.dart';
 
-/// Collector worklist. Shows a pending-sync banner when captures are parked
-/// offline, with a one-tap retry.
-class CollectionQueuePage extends ConsumerWidget {
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// Collector worklist with a Pending | History split. Pending shows the queue
+/// (plus the offline-sync banner); History shows collected samples for a date
+/// range — a COLLECTOR sees only their own (server-forced).
+class CollectionQueuePage extends ConsumerStatefulWidget {
   const CollectionQueuePage({super.key});
+
+  @override
+  ConsumerState<CollectionQueuePage> createState() => _CollectionQueuePageState();
+}
+
+class _CollectionQueuePageState extends ConsumerState<CollectionQueuePage> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Pending'), icon: Icon(Icons.water_drop_outlined)),
+              ButtonSegment(value: 1, label: Text('History'), icon: Icon(Icons.history)),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
+        Expanded(child: _tab == 0 ? const _PendingView() : const _HistoryView()),
+      ],
+    );
+  }
+}
+
+class _PendingView extends ConsumerWidget {
+  const _PendingView();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,6 +80,170 @@ class CollectionQueuePage extends ConsumerWidget {
                   ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Collection history for a date range. A COLLECTOR is auto-scoped to own
+/// collections; ADMIN/MANAGER may filter by collector (options from the rows).
+class _HistoryView extends ConsumerStatefulWidget {
+  const _HistoryView();
+
+  @override
+  ConsumerState<_HistoryView> createState() => _HistoryViewState();
+}
+
+class _HistoryViewState extends ConsumerState<_HistoryView> {
+  late DateTime _from;
+  late DateTime _to;
+  String? _collector;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _from = DateTime(now.year, now.month, now.day);
+    _to = _from;
+  }
+
+  Future<void> _pick({required bool isFrom}) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: isFrom ? _from : _to,
+      firstDate: DateTime(2023),
+      lastDate: DateTime.now(),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isFrom) {
+        _from = picked;
+        if (_to.isBefore(_from)) _to = _from;
+      } else {
+        _to = picked;
+        if (_from.isAfter(_to)) _from = _to;
+      }
+      _collector = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authControllerProvider);
+    final role = auth is AuthSignedIn ? auth.user.role : Role.collector;
+    final canFilter = role == Role.admin || role == Role.manager;
+    final range = (from: _ymd(_from), to: _ymd(_to));
+    final history = ref.watch(collectionHistoryProvider(range));
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(collectionHistoryProvider(range));
+        await ref.read(collectionHistoryProvider(range).future);
+      },
+      child: history.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => ListView(children: [_ErrorCard(message: '$e')]),
+        data: (result) {
+          final collectors = {
+            for (final r in result.items)
+              if (r.collectedByName != null) r.collectedByName!
+          }.toList()
+            ..sort();
+          final rows = _collector == null
+              ? result.items
+              : result.items.where((r) => r.collectedByName == _collector).toList();
+          final patients = {for (final r in rows) r.patientName}.length;
+
+          return ListView(
+            padding: const EdgeInsets.all(14),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pick(isFrom: true),
+                      icon: const Icon(Icons.calendar_today, size: 16),
+                      label: Text(_ymd(_from)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pick(isFrom: false),
+                      icon: const Icon(Icons.event, size: 16),
+                      label: Text(_ymd(_to)),
+                    ),
+                  ),
+                ],
+              ),
+              if (canFilter && collectors.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: DropdownButtonFormField<String?>(
+                    initialValue: _collector,
+                    decoration: const InputDecoration(labelText: 'Collector', isDense: true),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('All collectors')),
+                      for (final c in collectors) DropdownMenuItem(value: c, child: Text(c)),
+                    ],
+                    onChanged: (v) => setState(() => _collector = v),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Text('${rows.length} sample${rows.length == 1 ? '' : 's'} · $patients patient${patients == 1 ? '' : 's'}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: LabixColors.navy)),
+              const SizedBox(height: 8),
+              if (rows.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 60),
+                  child: Column(children: [
+                    Icon(Icons.history, size: 44, color: LabixColors.border),
+                    SizedBox(height: 10),
+                    Text('No collections in this range', style: TextStyle(fontWeight: FontWeight.w700, color: LabixColors.navy)),
+                  ]),
+                )
+              else
+                for (final r in rows) _HistoryCard(row: r),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard({required this.row});
+  final CollectionHistoryRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(row.patientName,
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: LabixColors.navy, fontSize: 15.5)),
+                ),
+                Text(row.collectedAt != null ? Fmt.shortTime(row.collectedAt) : '—',
+                    style: const TextStyle(color: LabixColors.textMuted, fontSize: 12.5)),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text('${row.testName} · ${Fmt.titleCase(row.sampleType)}${row.containerName != null ? ' · ${row.containerName}' : ''}',
+                style: const TextStyle(fontSize: 13.5)),
+            const SizedBox(height: 2),
+            Text('Serial ${row.serial ?? '—'} · ${row.number ?? row.displayNumber}'
+                '${row.collectedByName != null ? ' · ${row.collectedByName}' : ''}',
+                style: const TextStyle(color: LabixColors.textMuted, fontSize: 12.5)),
+          ],
+        ),
       ),
     );
   }

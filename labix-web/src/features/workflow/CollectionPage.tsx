@@ -16,6 +16,7 @@ import { DetailGrid, DetailField } from '../../components/ui/DetailView';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useAuth, canCancel } from '../../auth/AuthContext';
 import { CancelDrawer, CancelTarget } from '../invoices/CancelDrawer';
+import { CollectionHistory } from './CollectionHistory';
 
 interface Sample {
   id: string;
@@ -92,6 +93,12 @@ export function CollectionPage() {
   const [rejectSample, setRejectSample] = useState<Sample | null>(null);
   const [rejectReason, setRejectReason] = useState('WRONG_TUBE');
   const [rejectRemarks, setRejectRemarks] = useState('');
+  const [view, setView] = useState<'pending' | 'history'>('pending');
+  // Multi-sample collection: pick several uncollected samples, then collect them
+  // as one shared tube (one serial) or separately (own serials).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState({ at: nowLocal(), condition: 'Good', remarks: '' });
+  const [batchResult, setBatchResult] = useState<{ collected: number; failed: number; failedIds: string[] } | null>(null);
 
   const list = useServerPaged<QueueItem>(['collection'], '/workflow/collection');
 
@@ -119,6 +126,36 @@ export function CollectionPage() {
     // worklist (and its Lab Work badge) too, not just the collection queue.
     onSuccess: (row) => { setDetail(row); invalidateQueues(); },
   });
+
+  // ---- Multi-sample collection ----
+  const uncollected = detail?.samples.filter((s) => !s.collected) ?? [];
+  const allSelected = uncollected.length > 0 && uncollected.every((s) => selected.has(s.id));
+  const toggleSel = (id: string) => setSelected((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(uncollected.map((s) => s.id)));
+  const bulkBody = () => ({ collectedAt: new Date(bulk.at).toISOString(), condition: bulk.condition || undefined, remarks: bulk.remarks || undefined });
+
+  // Shared tube: one server call, one serial for every selected sample.
+  const collectGroup = useMutation({
+    mutationFn: () => unwrap<{ serial: string; collected: number }>(api.post('/workflow/samples/collect-group', { sampleIds: [...selected], ...bulkBody() })),
+    onSuccess: (res) => { setSelected(new Set()); setBatchResult(null); setDetail(null); invalidateQueues(); alert(`Collected ${res.collected} sample(s) as one tube · serial ${res.serial}`); },
+  });
+
+  // Separate tubes: each selected sample collected on its own (own serial).
+  // Partial failures are summarised and can be retried.
+  const [separating, setSeparating] = useState(false);
+  const collectSeparately = async (ids: string[]) => {
+    setSeparating(true);
+    const body = bulkBody();
+    const results = await Promise.allSettled(ids.map((id) => unwrap<QueueItem>(api.post(`/workflow/samples/${id}/collect`, body))));
+    const failedIds = ids.filter((_, i) => results[i].status === 'rejected');
+    const lastOk = [...results].reverse().find((r) => r.status === 'fulfilled') as PromiseFulfilledResult<QueueItem> | undefined;
+    setSeparating(false);
+    invalidateQueues();
+    if (lastOk) setDetail(lastOk.value);
+    setSelected(new Set(failedIds));
+    if (failedIds.length === 0) { setBatchResult(null); setDetail(null); }
+    else setBatchResult({ collected: ids.length - failedIds.length, failed: failedIds.length, failedIds });
+  };
 
   // Advance a PENDING test whose samples are already all collected (e.g. after a
   // send-back) into Result Entry. Reuses the item-level collect transition, which
@@ -164,6 +201,19 @@ export function CollectionPage() {
 
   return (
     <>
+      <div className="lx-tabs" role="tablist" aria-label="Collection view">
+        <button type="button" role="tab" aria-selected={view === 'pending'} className={`lx-tab ${view === 'pending' ? 'active' : ''}`} onClick={() => setView('pending')}>
+          <i className="bi bi-droplet-half" /> Pending
+        </button>
+        <button type="button" role="tab" aria-selected={view === 'history'} className={`lx-tab ${view === 'history' ? 'active' : ''}`} onClick={() => setView('history')}>
+          <i className="bi bi-clock-history" /> History
+        </button>
+      </div>
+
+      {view === 'history' ? (
+        <CollectionHistory />
+      ) : (
+        <>
       <ListLayout
         head={
           <>
@@ -181,7 +231,7 @@ export function CollectionPage() {
             columns={columns}
             rows={list.items}
             rowKey={(i) => i.id}
-            onRowClick={(i) => { setInputs({}); setStaged([]); setNewType(''); setDetail(i); }}
+            onRowClick={(i) => { setInputs({}); setStaged([]); setNewType(''); setSelected(new Set()); setBatchResult(null); setBulk({ at: nowLocal(), condition: 'Good', remarks: '' }); setDetail(i); }}
             empty={{ icon: 'bi-droplet', title: 'Collection queue is clear', hint: 'New orders will appear here.' }}
           />
         )}
@@ -244,10 +294,59 @@ export function CollectionPage() {
 
             <div className="lx-detail-section">
               <h3 className="lx-detail-section-title">Required samples</h3>
+
+              {/* Multi-select bulk collection — shared tube (one serial) or separate. */}
+              {uncollected.length > 1 && (
+                <div className="lx-card lx-card-pad mb-2">
+                  <div className="form-check mb-2">
+                    <input className="form-check-input" type="checkbox" id="lx-select-all" checked={allSelected} onChange={toggleAll} />
+                    <label className="form-check-label fw-semibold" htmlFor="lx-select-all">Select all uncollected ({uncollected.length})</label>
+                  </div>
+                  {selected.size > 0 && (
+                    <>
+                      <div className="d-flex gap-2 flex-wrap mb-2">
+                        <div className="lx-field" style={{ minWidth: 180 }}>
+                          <label className="form-label fw-semibold mb-1">Collection time</label>
+                          <input type="datetime-local" className="form-control form-control-sm" value={bulk.at} onChange={(e) => setBulk({ ...bulk, at: e.target.value })} />
+                        </div>
+                        <div className="lx-field" style={{ minWidth: 150 }}>
+                          <label className="form-label fw-semibold mb-1">Condition</label>
+                          <SearchableSelect value={bulk.condition} onChange={(v) => setBulk({ ...bulk, condition: v })} options={CONDITIONS} />
+                        </div>
+                        <div className="lx-field" style={{ flex: 1, minWidth: 160 }}>
+                          <label className="form-label fw-semibold mb-1">Remarks</label>
+                          <input className="form-control form-control-sm" value={bulk.remarks} onChange={(e) => setBulk({ ...bulk, remarks: e.target.value })} placeholder="optional" />
+                        </div>
+                      </div>
+                      <div className="d-flex gap-2 flex-wrap">
+                        <Button size="sm" disabled={collectGroup.isPending} onClick={() => collectGroup.mutate()}>
+                          <i className="bi bi-collection me-1" /> {collectGroup.isPending ? 'Collecting…' : `Collect ${selected.size} as one tube (shared serial)`}
+                        </Button>
+                        <Button size="sm" variant="outline-primary" disabled={separating} onClick={() => collectSeparately([...selected])}>
+                          <i className="bi bi-droplet-half me-1" /> {separating ? 'Collecting…' : `Collect ${selected.size} separately (own serials)`}
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {batchResult && (
+                <div className="lx-card lx-card-pad mb-2" style={{ borderColor: 'var(--lx-warning, #f59e0b)' }}>
+                  <div className="mb-2"><i className="bi bi-exclamation-triangle text-warning me-1" /> <strong>{batchResult.collected} collected, {batchResult.failed} failed.</strong></div>
+                  <Button size="sm" variant="outline-danger" disabled={separating} onClick={() => collectSeparately(batchResult.failedIds)}>
+                    <i className="bi bi-arrow-clockwise me-1" /> Retry {batchResult.failed} failed
+                  </Button>
+                </div>
+              )}
+
               <div className="lx-sample-list">
                 {detail.samples.map((s) => (
                   <div key={s.id} className={`lx-sample-card ${s.collected ? 'collected' : ''}`}>
                     <div className="lx-sample-head">
+                      {!s.collected && (
+                        <input type="checkbox" className="form-check-input me-1" aria-label={`Select ${sampleLabel(s.sampleType)}`} checked={selected.has(s.id)} onChange={() => toggleSel(s.id)} />
+                      )}
                       <span className="lx-badge lx-badge-info">{sampleLabel(s.sampleType)}</span>
                       {s.containerName && (
                         <span className="lx-badge" title={[s.additive, s.volume].filter(Boolean).join(' · ')} style={{ background: 'var(--lx-surface-2)', color: 'var(--lx-text)' }}>
@@ -401,6 +500,8 @@ export function CollectionPage() {
         <label className="form-label fw-semibold mt-3">Remarks <span className="text-muted">(optional)</span></label>
         <input className="form-control form-control-sm" value={rejectRemarks} onChange={(e) => setRejectRemarks(e.target.value)} placeholder="e.g. clotted on arrival" />
       </Drawer>
+        </>
+      )}
     </>
   );
 }

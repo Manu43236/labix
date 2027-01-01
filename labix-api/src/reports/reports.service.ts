@@ -1,10 +1,29 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InvoiceStatus } from '@prisma/client';
+import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+
+// Hardened report links expire after this window; resend rotates the token.
+const REPORT_LINK_TTL_DAYS = 30;
+const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
+
+// Normalise an Indian patient mobile to a wa.me target: country code + 10 digits,
+// digits only. Handles already-prefixed (91…), spaced/dashed, and +91 forms.
+export function toWaNumber(mobile: string | null | undefined): string {
+  const digits = (mobile ?? '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits;
+  return `91${digits.slice(-10)}`;
+}
 
 @Injectable()
 export class ReportsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private config: ConfigService,
+    private audit: AuditService,
+  ) {}
 
   // Builds the full report straight from the DB — nothing is stored as a file.
   private async build(where: { id?: string; reportToken?: string }, tenantId?: string) {
@@ -89,16 +108,105 @@ export class ReportsService {
     return this.build({ id: invoiceId }, tenantId);
   }
 
-  // Public shareable link: hard-blocked until the invoice is fully paid.
-  async forToken(token: string) {
-    const invoice = await this.prisma.invoice.findUnique({
-      where: { reportToken: token },
-      select: { status: true },
+  // Prepare a shareable report link for a manual WhatsApp send. There is no
+  // Business API — the staff member taps WhatsApp themselves; we only build the
+  // wa.me chat link and record the send intent. The token is minted on demand
+  // so a link can go out before payment, but the link itself stays locked until
+  // the invoice is fully paid (enforced in forToken, re-checked at open time).
+  async sendLink(tenantId: string, invoiceId: string, actorId: string) {
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { id: invoiceId, tenantId },
+      select: {
+        id: true,
+        reportToken: true,
+        reportNumber: true,
+        status: true,
+        patient: { select: { name: true, mobile: true } },
+      },
     });
     if (!invoice) throw new NotFoundException('Report not found');
-    if (invoice.status !== InvoiceStatus.PAID) {
-      throw new ForbiddenException('Report is locked until the invoice is fully paid');
+    if (invoice.status === InvoiceStatus.CANCELLED)
+      throw new BadRequestException('Report unavailable — this invoice is cancelled');
+
+    // Mint a fresh high-entropy raw token; store only its hash + a new expiry and
+    // clear any prior revocation. Rotating on every send means a resend silently
+    // revokes the previous link. The raw value is returned once, in the URL only.
+    const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
+    await this.prisma.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        reportTokenHash: sha256(token),
+        reportTokenExpiresAt: new Date(Date.now() + REPORT_LINK_TTL_DAYS * 24 * 60 * 60 * 1000),
+        reportTokenRevokedAt: null,
+      },
+    });
+
+    // The web app serves the public report at /r/:token on its own origin.
+    const base = (this.config.get<string>('CORS_ORIGIN')?.split(',')[0] ?? '').trim() || 'https://app.thelabix.com';
+    const link = `${base.replace(/\/+$/, '')}/r/${token}`;
+
+    const waNumber = toWaNumber(invoice.patient.mobile);
+    const first = invoice.patient.name.split(' ')[0] || invoice.patient.name;
+    const ref = invoice.reportNumber ? ` (${invoice.reportNumber})` : '';
+    const message =
+      `Dear ${first}, your lab report${ref} is ready. ` +
+      `View it securely here: ${link}\n\n` +
+      `The report opens once your payment is complete. Please do not share this link.`;
+    const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+
+    await this.audit.log({
+      tenantId,
+      userId: actorId,
+      action: 'REPORT_SEND_CLICKED',
+      entity: 'Invoice',
+      entityId: invoice.id,
+      meta: { to: waNumber, reportNumber: invoice.reportNumber, locked: invoice.status !== InvoiceStatus.PAID },
+    });
+
+    return { link, waUrl, mobile: waNumber, message };
+  }
+
+  // Public shareable link. Resolves a hardened (hashed) token first, falling back
+  // to a legacy plaintext token so already-issued links keep working. Hardened
+  // tokens can expire or be revoked. At OPEN time we re-check BOTH gates: the
+  // invoice must be fully paid AND have a verified report (reportNumber minted).
+  async forToken(token: string) {
+    const hash = sha256(token);
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { OR: [{ reportTokenHash: hash }, { reportToken: token }] },
+      select: {
+        id: true,
+        status: true,
+        reportNumber: true,
+        reportTokenHash: true,
+        reportTokenExpiresAt: true,
+        reportTokenRevokedAt: true,
+      },
+    });
+    if (!invoice) throw new NotFoundException('Report not found');
+
+    // Expiry / revocation apply only to hardened tokens (matched by hash).
+    // Legacy plaintext links have no hash and keep resolving.
+    if (invoice.reportTokenHash === hash) {
+      if (invoice.reportTokenRevokedAt) throw new ForbiddenException('This report link has been revoked');
+      if (invoice.reportTokenExpiresAt && invoice.reportTokenExpiresAt.getTime() < Date.now())
+        throw new ForbiddenException('This report link has expired');
     }
-    return this.build({ reportToken: token });
+
+    if (invoice.status !== InvoiceStatus.PAID)
+      throw new ForbiddenException('Report is locked until the invoice is fully paid');
+    if (!invoice.reportNumber)
+      throw new ForbiddenException('Report is not ready — no verified results yet');
+
+    return this.build({ id: invoice.id });
+  }
+
+  // Immediately kill a shared link. The next open fails even if it hasn't expired.
+  async revoke(tenantId: string, invoiceId: string, actorId: string) {
+    const invoice = await this.prisma.invoice.findFirst({ where: { id: invoiceId, tenantId }, select: { id: true } });
+    if (!invoice) throw new NotFoundException('Report not found');
+    await this.prisma.invoice.update({ where: { id: invoice.id }, data: { reportTokenRevokedAt: new Date() } });
+    await this.audit.log({ tenantId, userId: actorId, action: 'REPORT_LINK_REVOKED', entity: 'Invoice', entityId: invoice.id });
+    return { revoked: true };
   }
 }

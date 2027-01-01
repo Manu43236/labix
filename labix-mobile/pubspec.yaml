@@ -24,6 +24,8 @@ dependencies:
   google_fonts: ^6.2.1
   # Value equality for domain models
   equatable: ^2.0.5
+  # Open the patient's WhatsApp chat (wa.me) for manual report send
+  url_launcher: ^6.3.0
 
 dev_dependencies:
   flutter_test:

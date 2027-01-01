@@ -26,6 +26,15 @@ final collectionQueueProvider = FutureProvider.autoDispose<List<CollectionQueueI
   (ref) => ref.watch(collectionRepositoryProvider).fetchQueue(),
 );
 
+/// Collection history for a date range (yyyy-MM-dd). COLLECTOR is auto-scoped
+/// to own collections server-side.
+typedef HistoryRange = ({String from, String to});
+
+final collectionHistoryProvider =
+    FutureProvider.autoDispose.family<CollectionHistoryResult, HistoryRange>(
+  (ref, range) => ref.watch(collectionRepositoryProvider).fetchHistory(from: range.from, to: range.to),
+);
+
 /// Tracks how many captures are parked offline + drives sync.
 class PendingSyncController extends StateNotifier<int> {
   PendingSyncController(this._repo) : super(_repo.pendingCount);

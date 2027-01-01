@@ -71,3 +71,9 @@ export const isSuperAdmin = (role?: Role) => role === 'SUPER_ADMIN';
 // Lab Technicians (and Collectors/Pathologists) cannot cancel.
 export const canCancel = (role?: Role) =>
   role === 'ADMIN' || role === 'MANAGER' || role === 'RECEPTIONIST';
+
+// Who may SEND a report to the patient. Mirrors the API SEND_ROLES on
+// ReportsController — Technicians are view-only (they enter values but never
+// share results) and Collectors see no reports at all.
+export const canSendReport = (role?: Role) =>
+  role === 'ADMIN' || role === 'MANAGER' || role === 'RECEPTIONIST' || role === 'PATHOLOGIST';

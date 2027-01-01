@@ -18,4 +18,10 @@ class ReportsRepository {
     final data = await _api.get('/reports/invoice/$invoiceId') as Map<String, dynamic>;
     return ReportDetail.fromJson(data);
   }
+
+  /// Prepare a WhatsApp send link + record the send intent (no auto-send).
+  Future<ReportSendLink> sendLink(String invoiceId) async {
+    final data = await _api.post('/reports/invoice/$invoiceId/send') as Map<String, dynamic>;
+    return ReportSendLink.fromJson(data);
+  }
 }

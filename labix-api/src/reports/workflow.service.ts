@@ -318,6 +318,74 @@ export class WorkflowService {
     return { items: rows.filter((r): r is NonNullable<typeof r> => r !== null), total };
   }
 
+  // Collection history: physical samples already collected, newest first.
+  // Scoping is SERVER-forced: a COLLECTOR only ever sees their own collections
+  // (the caller's collectorId is ignored); ADMIN/MANAGER see all and may filter
+  // by collector. Date defaults to today; an explicit from/to gives a range.
+  // Returns the rows plus separate sample and patient counts.
+  async collectionHistory(
+    tenantId: string,
+    opts: { ownCollectorId?: string | null; collectorId?: string; from?: string; to?: string },
+  ) {
+    const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const now = new Date();
+    const start = opts.from ? dayStart(new Date(opts.from)) : dayStart(now);
+    const endBase = opts.to ? new Date(opts.to) : start;
+    const end = new Date(dayStart(endBase).getTime() + 24 * 60 * 60 * 1000); // inclusive day
+
+    // ownCollectorId set → COLLECTOR: lock to self, ignore any collectorId filter.
+    const collectorFilter = opts.ownCollectorId ?? opts.collectorId;
+
+    const where: Prisma.SampleWhereInput = {
+      collected: true,
+      collectedAt: { gte: start, lt: end },
+      invoiceItem: { invoice: { tenantId } },
+      ...(collectorFilter ? { collectedById: collectorFilter } : {}),
+    };
+
+    const samples = await this.prisma.sample.findMany({
+      where,
+      orderBy: { collectedAt: 'desc' },
+      include: {
+        collectedBy: { select: { name: true } },
+        container: { select: { name: true, capColour: true } },
+        invoiceItem: {
+          select: {
+            testName: true,
+            number: true,
+            invoice: { select: { number: true, visitNumber: true, patientId: true, patient: { select: { name: true, mobile: true } } } },
+          },
+        },
+      },
+    });
+
+    const patientIds = new Set<string>();
+    const items = samples.map((s) => {
+      const inv = s.invoiceItem.invoice;
+      patientIds.add(inv.patientId);
+      return {
+        id: s.id,
+        number: s.number, // COL-<lab>-<seq>
+        serial: s.serial,
+        sampleType: s.sampleType,
+        containerName: s.container?.name ?? null,
+        capColour: s.container?.capColour ?? null,
+        condition: s.condition,
+        collectedAt: s.collectedAt,
+        collectedByName: s.collectedBy?.name ?? null,
+        testName: s.invoiceItem.testName,
+        testNumber: s.invoiceItem.number,
+        patientName: inv.patient.name,
+        patientMobile: inv.patient.mobile,
+        invoiceNumber: inv.number,
+        visitNumber: inv.visitNumber,
+        rejectedCount: s.rejectedCount,
+      };
+    });
+
+    return { items, samplesCount: items.length, patientsCount: patientIds.size };
+  }
+
   // Collect one physical sample. Assigns a serial, records who/when/condition,
   // and — when every required sample of the item is collected — advances the
   // item to COLLECTED so it enters Result Entry. Idempotent per sample.

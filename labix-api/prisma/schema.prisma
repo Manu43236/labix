@@ -292,7 +292,15 @@ model Invoice {
   total       Int           @default(0)
   paid        Int           @default(0)
   status      InvoiceStatus @default(UNPAID)
-  reportToken String?       @unique // shareable report link token, usable only when PAID
+  // LEGACY plaintext shareable token — kept so already-issued /r/<token> links
+  // keep resolving. New links store only a hash (reportTokenHash) + expiry and
+  // can be revoked. Legacy tokens have no expiry/revoke and keep working.
+  reportToken String?       @unique // usable only when PAID
+  // Hardened report link: SHA-256 hash of the active raw token (the raw value is
+  // never stored — it lives only in the shared URL). Rotated on every resend.
+  reportTokenHash      String?   @unique
+  reportTokenExpiresAt DateTime? // link stops resolving after this instant
+  reportTokenRevokedAt DateTime? // set to kill a link immediately
   // Full-invoice cancellation (void). Per-test cancellation lives on InvoiceItem.
   cancelledAt   DateTime?
   cancelledById String?

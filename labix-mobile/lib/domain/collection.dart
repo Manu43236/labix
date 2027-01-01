@@ -221,3 +221,81 @@ class PendingNewCollection extends Equatable {
   @override
   List<Object?> get props => [idempotencyKey];
 }
+
+/// One collected sample in the Collection History (from /workflow/collection/history).
+class CollectionHistoryRow extends Equatable {
+  const CollectionHistoryRow({
+    required this.id,
+    required this.sampleType,
+    required this.testName,
+    required this.patientName,
+    required this.patientMobile,
+    this.number,
+    this.serial,
+    this.containerName,
+    this.condition,
+    this.collectedByName,
+    this.invoiceNumber,
+    this.visitNumber,
+    this.collectedAt,
+  });
+
+  final String id;
+  final String sampleType;
+  final String testName;
+  final String patientName;
+  final String patientMobile;
+  final String? number; // COL-<lab>-<seq>
+  final String? serial;
+  final String? containerName;
+  final String? condition;
+  final String? collectedByName;
+  final String? invoiceNumber;
+  final String? visitNumber;
+  final DateTime? collectedAt;
+
+  String get displayNumber => invoiceNumber ?? visitNumber ?? '—';
+
+  factory CollectionHistoryRow.fromJson(Map<String, dynamic> j) => CollectionHistoryRow(
+        id: j['id'] as String,
+        sampleType: (j['sampleType'] as String?) ?? '',
+        testName: (j['testName'] as String?) ?? '—',
+        patientName: (j['patientName'] as String?) ?? '—',
+        patientMobile: (j['patientMobile'] as String?) ?? '',
+        number: j['number'] as String?,
+        serial: j['serial'] as String?,
+        containerName: j['containerName'] as String?,
+        condition: j['condition'] as String?,
+        collectedByName: j['collectedByName'] as String?,
+        invoiceNumber: j['invoiceNumber'] as String?,
+        visitNumber: j['visitNumber'] as String?,
+        collectedAt: DateTime.tryParse(j['collectedAt'] as String? ?? ''),
+      );
+
+  @override
+  List<Object?> get props => [id];
+}
+
+/// Collection History result: rows + the separate sample and patient counts.
+class CollectionHistoryResult extends Equatable {
+  const CollectionHistoryResult({
+    required this.items,
+    required this.samplesCount,
+    required this.patientsCount,
+  });
+
+  final List<CollectionHistoryRow> items;
+  final int samplesCount;
+  final int patientsCount;
+
+  factory CollectionHistoryResult.fromJson(Map<String, dynamic> j) => CollectionHistoryResult(
+        items: ((j['items'] as List<dynamic>?) ?? const [])
+            .map((e) => CollectionHistoryRow.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        samplesCount: (j['samplesCount'] as num?)?.toInt() ?? 0,
+        patientsCount: (j['patientsCount'] as num?)?.toInt() ?? 0,
+      );
+
+  @override
+  List<Object?> get props => [samplesCount, patientsCount, items];
+}

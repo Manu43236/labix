@@ -41,6 +41,21 @@ export class WorkflowController {
     return this.respond(res, page, limit);
   }
 
+  // Collection history. A COLLECTOR only ever sees their own collections —
+  // scoping is forced here from the JWT, never trusting a client collectorId.
+  // ADMIN/MANAGER see all and may pass ?collectorId to filter. ?from/?to = range.
+  @Get('collection/history')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.COLLECTOR)
+  collectionHistory(
+    @CurrentUser() user: AuthUser,
+    @Query('collectorId') collectorId?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const ownCollectorId = user.role === Role.COLLECTOR ? user.sub : null;
+    return this.workflow.collectionHistory(this.tenantOf(user), { ownCollectorId, collectorId, from, to });
+  }
+
   @Post('items/:itemId/collect')
   @Roles(Role.ADMIN, Role.COLLECTOR)
   collect(@Param('itemId') itemId: string, @Body() dto: CollectDto, @CurrentUser() user: AuthUser) {
