@@ -4,7 +4,7 @@
          must declare it or the release APK fails host lookup. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="labix_mobile"
+        android:label="Labix"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
